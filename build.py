@@ -1,4 +1,6 @@
 """Builds the answer-sheet SVGs for the profile README. Run: python3 build.py"""
+import sys
+from datetime import date
 from html import escape
 from pathlib import Path
 from textwrap import wrap
@@ -90,7 +92,9 @@ def header():
     b.append(f'<path d="{sig}" class="sig" style="animation-delay:{.4 + filled * .18:.2f}s"/>')
     b.append(t(fx + 220, y + 26, "Do not fold.", 9, "ink"))
     b.append(t(fx + 220, y + 42, "Commit often.", 9, "ink"))
-    return sheet(W, 430, "".join(b), "Answer sheet with the name Fadrian Yhoga filled in bubble by bubble")
+    hop_svg, hop_css = hopper(668, 404, "ABCDE", 40, 4.0, .62, 20)
+    b.append(hop_svg)
+    return with_css(sheet(W, 430, "".join(b), "Answer sheet with the name Fadrian Yhoga filled in bubble by bubble"), hop_css)
 
 
 # (start, end, role, place, notes). end "now" = still active; a single year means it started and ended that year.
@@ -233,59 +237,121 @@ def chip(label):
 CHIPS = [("app", "AIMASUKPTN"), ("website", "WEBSITE"), ("email", "EMAIL"), ("linkedin", "LINKEDIN"),
          ("instagram", "INSTAGRAM"), ("cv", "CV")]
 
-def pencil():
-    """Source for assets/pencil.gif (exported by gif/export.mjs): a 2B pencil hopping across bubbles."""
-    n, step, x0, by, loop = 8, 70, 268, 158, 6.0
-    hop = loop / n
-    css = [f"@keyframes move {{" + " ".join(f"{k * 100 / n:.2f}% {{ transform: translateX({k * step}px); }}" for k in range(n))
-           + " 100% { transform: translateX(0px); } }",
-           ".move { animation: move %.1fs linear infinite; }" % loop,
-           "@keyframes hop { 0%, 100% { transform: translateY(0); animation-timing-function: ease-out; }"
-           " 50% { transform: translateY(-34px); animation-timing-function: ease-in; } }",
-           ".hop { animation: hop %.2fs infinite; }" % hop,
-           "@keyframes shadow { 0%, 100% { transform: scale(1); opacity: .25; } 50% { transform: scale(.55); opacity: .12; } }",
-           f".shadow {{ animation: shadow {hop:.2f}s infinite; transform-box: fill-box; transform-origin: center; }}",
-           "@keyframes blink { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }",
-           ".eyes { animation: blink 2.4s infinite; transform-box: fill-box; transform-origin: center; }"]
-    dots = []
-    for k in range(n):
-        on = k * 100 / n + .5
-        css.append(f"@keyframes f{k} {{ 0%, {max(on - .4, 0):.2f}% {{ opacity: 0; }} {on:.2f}%, 96% {{ opacity: 1; }} 100% {{ opacity: 0; }} }}")
-        cx = x0 + k * step
-        dots.append(f'<circle cx="{cx}" cy="{by}" r="9" class="ring" stroke-width="1.4"/>'
-                    + t(cx, by + 3.5, "ABCDEFGH"[k], 9, "ink", text_anchor="middle")
-                    + f'<circle cx="{cx}" cy="{by}" r="9.6" fill="{LEAD}" style="animation: f{k} {loop}s linear infinite"/>')
-    body = (f'<polygon points="0,0 -9,-18 9,-18" fill="#E9C58F"/><polygon points="0,0 -3,-6 3,-6" fill="{LEAD}"/>'
+def pencil_body():
+    """A cartoon 2B pencil, tip at (0, 0), pointing down."""
+    return (f'<polygon points="0,0 -9,-18 9,-18" fill="#E9C58F"/><polygon points="0,0 -3,-6 3,-6" fill="{LEAD}"/>'
             f'<rect x="-9" y="-78" width="18" height="60" fill="#F2C230"/><rect x="-3" y="-78" width="6" height="60" fill="#F7D65C"/>'
             f'<rect x="-9" y="-88" width="18" height="10" fill="#BDBDBD"/><rect x="-9" y="-84" width="18" height="2" fill="#9E9E9E"/>'
             f'<rect x="-9" y="-102" width="18" height="15" rx="4" fill="#F09AA8"/>'
             f'<g class="eyes"><circle cx="-4" cy="-52" r="2.1" fill="{LEAD}"/><circle cx="4" cy="-52" r="2.1" fill="{LEAD}"/></g>'
             f'<ellipse cx="-6.5" cy="-46" rx="2.2" ry="1.3" fill="#F09AA8"/><ellipse cx="6.5" cy="-46" rx="2.2" ry="1.3" fill="#F09AA8"/>'
-            f'<path d="M-2.4 -46 q2.4 2.6 4.8 0" fill="none" stroke="{LEAD}" stroke-width="1.2" stroke-linecap="round"/>'
-            f'<rect x="-9" y="-102" width="18" height="102" fill="none"/>')
-    b = [t(44, 36, "BREAK TIME", 12, "ink", font_weight=700, letter_spacing=1),
-         t(W - 44, 36, "2B or not 2B", 10, "ink", text_anchor="end"),
-         f'<line x1="44" y1="46" x2="{W - 44}" y2="46" stroke="{INK}" stroke-width="1.4"/>',
-         *dots,
-         f'<g transform="translate({x0} 0)"><g class="move">'
-         f'<ellipse cx="0" cy="{by + 14}" rx="14" ry="3.5" fill="{LEAD}" class="shadow"/>'
-         f'<g class="hop"><g transform="translate(0 {by}) rotate(-16)">{body}</g></g></g></g>',
-         t(44, 196, "Fill one bubble at a time.", 10, "ink")]
-    svg = sheet(W, 214, "".join(b), "A cartoon 2B pencil hops across answer bubbles, filling each one")
-    return svg.replace("</style>", "\n".join(css) + "\n</style>", 1)
+            f'<path d="M-2.4 -46 q2.4 2.6 4.8 0" fill="none" stroke="{LEAD}" stroke-width="1.2" stroke-linecap="round"/>')
+
+
+BLINK = ("@keyframes blink { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }\n"
+         ".eyes { animation: blink 2.4s infinite; transform-box: fill-box; transform-origin: center; }\n")
+
+
+def hopper(x0, by, labels, step, loop, scale, hop_h):
+    """Pencil hopping across a row of bubbles, filling each as it lands. Returns (svg, css)."""
+    n, hop = len(labels), loop / len(labels)
+    css = ["@keyframes move { " + " ".join(f"{k * 100 / n:.2f}% {{ transform: translateX({k * step}px); }}" for k in range(n))
+           + " 100% { transform: translateX(0px); } }",
+           f".move {{ animation: move {loop}s linear infinite; }}",
+           f"@keyframes hop {{ 0%, 100% {{ transform: translateY(0); animation-timing-function: ease-out; }}"
+           f" 50% {{ transform: translateY(-{hop_h}px); animation-timing-function: ease-in; }} }}",
+           f".hop {{ animation: hop {hop:.3f}s infinite; }}",
+           "@keyframes shadow { 0%, 100% { transform: scale(1); opacity: .25; } 50% { transform: scale(.55); opacity: .12; } }",
+           f".shadow {{ animation: shadow {hop:.3f}s infinite; transform-box: fill-box; transform-origin: center; }}", BLINK]
+    out = []
+    for k, label in enumerate(labels):
+        on = k * 100 / n + .5
+        css.append(f"@keyframes f{k} {{ 0%, {max(on - .4, 0):.2f}% {{ opacity: 0; }} {on:.2f}%, 96% {{ opacity: 1; }} 100% {{ opacity: 0; }} }}")
+        cx = x0 + k * step
+        out.append(f'<circle cx="{cx}" cy="{by}" r="7" class="ring" stroke-width="1.2"/>'
+                   + t(cx, by + 3, label, 7.5, "ink", text_anchor="middle")
+                   + f'<circle cx="{cx}" cy="{by}" r="7.6" fill="{LEAD}" style="animation: f{k} {loop}s linear infinite"/>')
+    out.append(f'<g transform="translate({x0} 0)"><g class="move">'
+               f'<ellipse cx="0" cy="{by + 10}" rx="10" ry="2.6" fill="{LEAD}" class="shadow"/>'
+               f'<g class="hop"><g transform="translate(0 {by}) rotate(-16) scale({scale})">{pencil_body()}</g></g></g></g>')
+    return "".join(out), "\n".join(css)
+
+
+def with_css(svg, css):
+    return svg.replace("</style>", css + "\n</style>", 1)
+
+
+def load_calendar(fetch):
+    path = Path(__file__).parent / "contrib.json"
+    if fetch:
+        # Refreshed daily by .github/workflows/attendance.yml.
+        import json, os, urllib.request
+        q = ('{user(login:"yhogaa"){contributionsCollection{contributionCalendar{totalContributions '
+             'weeks{contributionDays{date contributionCount contributionLevel}}}}}}')
+        req = urllib.request.Request("https://api.github.com/graphql", data=json.dumps({"query": q}).encode(),
+                                     headers={"Authorization": f"bearer {os.environ['GITHUB_TOKEN']}"})
+        path.write_text(urllib.request.urlopen(req, timeout=30).read().decode())
+    import json
+    return json.loads(path.read_text())["data"]["user"]["contributionsCollection"]["contributionCalendar"]
+
+
+def attendance(cal):
+    weeks = cal["weeks"]
+    gx, gy, sp = 84, 92, 14.4
+    sweep, loop = 14.0, 18.0
+    lvl = {"FIRST_QUARTILE": .3, "SECOND_QUARTILE": .55, "THIRD_QUARTILE": .8, "FOURTH_QUARTILE": 1}
+    b = [section_head("SECTION 3 · ATTENDANCE", f"{cal['totalContributions']:,} contributions in the last year")]
+    css = [BLINK]
+    last_month = None
+    for k, w in enumerate(weeks):
+        x = gx + k * sp
+        m = w["contributionDays"][0]["date"][5:7]
+        if m != last_month and k < len(weeks) - 2:
+            b.append(t(x - 4, gy - 14, "JanFebMarAprMayJunJulAugSepOctNovDec"[(int(m) - 1) * 3:int(m) * 3], 8, "ink"))
+            last_month = m
+        on = k / len(weeks) * sweep / loop * 100
+        css.append(f"@keyframes c{k} {{ 0%, {on:.2f}% {{ opacity: 0; }} {on + .3:.2f}%, 95% {{ opacity: 1; }} 100% {{ opacity: 0; }} }}")
+        for day in w["contributionDays"]:
+            row = (date.fromisoformat(day["date"]).weekday() + 1) % 7  # Sunday on top, like GitHub
+            cy = gy + row * sp
+            b.append(f'<circle cx="{x}" cy="{cy}" r="5" class="ring" stroke-width=".8"/>')
+            f = lvl.get(day["contributionLevel"])
+            if f:
+                b.append(f'<circle cx="{x}" cy="{cy}" r="5.6" fill="{LEAD}" fill-opacity="{f}" '
+                         f'style="animation: c{k} {loop}s linear infinite"/>')
+    for row, name in ((1, "Mon"), (3, "Wed"), (5, "Fri")):
+        b.append(t(44, gy + row * sp + 3, name, 8, "ink"))
+    end_x = gx + (len(weeks) - 1) * sp
+    css += [f"@keyframes glide {{ 0% {{ transform: translateX({gx}px); }} {sweep / loop * 100:.2f}%, 95% {{ transform: translateX({end_x}px); }}"
+            f" 100% {{ transform: translateX({gx}px); }} }}",
+            f".glide {{ animation: glide {loop}s linear infinite; }}",
+            f"@keyframes scrib {{ from {{ transform: translateY({gy}px); }} to {{ transform: translateY({gy + 6 * sp}px); }} }}",
+            f".scrib {{ animation: scrib {sweep / len(weeks) * 2:.3f}s ease-in-out infinite alternate; }}"]
+    b.append(f'<g class="glide"><g class="scrib"><g transform="rotate(-16) scale(.7)">{pencil_body()}</g></g></g>')
+    ly = int(gy + 7 * sp + 14)
+    b.append(t(44, ly + 4, "Every commit fills a bubble. Darker means more that day.", 9.5, "ink"))
+    lx = 852 - 5 * 16
+    b.append(t(lx - 8, ly + 4, "light", 8, "ink", text_anchor="end"))
+    for i, f in enumerate([0, .3, .55, .8, 1]):
+        cx = lx + i * 16 + 6
+        b.append(f'<circle cx="{cx}" cy="{ly}" r="5" class="ring" stroke-width=".8"/>')
+        if f:
+            b.append(f'<circle cx="{cx}" cy="{ly}" r="5.6" fill="{LEAD}" fill-opacity="{f}"/>')
+    b.append(t(852, ly + 18, "heavy", 8, "ink", text_anchor="end"))
+    svg = sheet(W, ly + 34, "".join(b), f"Contribution calendar as answer bubbles, {cal['totalContributions']} contributions")
+    return with_css(svg, "\n".join(css))
 
 
 OUT.mkdir(exist_ok=True)
-for old in OUT.glob("*.svg"):
+for old in OUT.glob("*"):
     old.unlink()
 (OUT / "header.svg").write_text(header())
 (OUT / "experience.svg").write_text(experience())
 (OUT / "stack.svg").write_text(stack())
+(OUT / "attendance.svg").write_text(attendance(load_calendar("--fetch" in sys.argv)))
 for i, p in enumerate(PROJECTS):
     (OUT / f"project-{i + 1}.svg").write_text(project_card(i, *p))
 (OUT / "footer.svg").write_text(footer())
 for key, label in CHIPS:
     (OUT / f"chip-{key}.svg").write_text(chip(label))
 print("built", len(list(OUT.iterdir())), "files")
-(Path(__file__).parent / "gif").mkdir(exist_ok=True)
-(Path(__file__).parent / "gif" / "pencil.svg").write_text(pencil())
