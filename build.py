@@ -298,7 +298,7 @@ def load_calendar(fetch):
 def attendance(cal):
     weeks = cal["weeks"]
     gx, gy, sp = 84, 92, 14.4
-    sweep, loop = 14.0, 18.0
+    sweep, loop = 5.5, 7.5
     lvl = {"FIRST_QUARTILE": .3, "SECOND_QUARTILE": .55, "THIRD_QUARTILE": .8, "FOURTH_QUARTILE": 1}
     b = [section_head("SECTION 3 · ATTENDANCE", f"{cal['totalContributions']:,} contributions in the last year")]
     css = [BLINK]
@@ -342,10 +342,34 @@ def attendance(cal):
     return with_css(svg, "\n".join(css))
 
 
+def divider():
+    """Transparent strip between sheets: the pencil rules a dashed line across the gap."""
+    h, y, x0, x1, loop, draw = 70, 52, 60, W - 60, 5.0, 3.4
+    pct = draw / loop * 100
+    seg, gap = 10, 7
+    xs = range(x0, x1 - seg, seg + gap)
+    css = [f"@keyframes write {{ 0% {{ transform: translateX({x0}px); }} {pct:.1f}%, 88% {{ transform: translateX({x1}px); }} 100% {{ transform: translateX({x0}px); }} }}",
+           f".write {{ animation: write {loop}s linear infinite; }}",
+           "@keyframes wob { from { transform: translateY(-2px) rotate(-3deg); } to { transform: translateY(1px) rotate(3deg); } }",
+           ".wob { animation: wob .18s ease-in-out infinite alternate; }", BLINK]
+    dashes = []
+    for i, x in enumerate(xs):
+        on = (x + seg - x0) / (x1 - x0) * pct
+        css.append(f"@keyframes d{i} {{ 0%, {on:.2f}% {{ opacity: 0; }} {on + .2:.2f}%, 88% {{ opacity: 1; }} 100% {{ opacity: 0; }} }}")
+        dashes.append(f'<line x1="{x}" y1="{y}" x2="{x + seg}" y2="{y}" stroke="{INK}" stroke-width="2.4" stroke-linecap="round" '
+                      f'style="animation: d{i} {loop}s linear infinite"/>')
+    css = "\n".join(css)
+    b = ("".join(dashes)
+         + f'<g class="write"><g transform="translate(0 {y})"><g class="wob"><g transform="rotate(24) scale(.5)">{pencil_body()}</g></g></g></g>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" viewBox="0 0 {W} {h}" role="img">'
+            f"<title>A pencil rules a dashed line between the sheets</title>{STYLE.replace('</style>', css + '</style>')}{b}</svg>")
+
+
 OUT.mkdir(exist_ok=True)
 for old in OUT.glob("*"):
     old.unlink()
 (OUT / "header.svg").write_text(header())
+(OUT / "divider.svg").write_text(divider())
 (OUT / "experience.svg").write_text(experience())
 (OUT / "stack.svg").write_text(stack())
 (OUT / "attendance.svg").write_text(attendance(load_calendar("--fetch" in sys.argv)))
