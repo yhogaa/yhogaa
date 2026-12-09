@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="https://aimasukptn.com">aimasukptn</a> ·
+  <a href="https://aimasukptn.com/unduh">aimasukptn</a> ·
   <a href="https://yhogafadrian.com">yhogafadrian.com</a> ·
   <a href="mailto:yhogafadrian@gmail.com">Email</a> ·
   <a href="https://www.linkedin.com/in/fadrian-yhoga-pratama-284bb126a/">LinkedIn</a> ·
