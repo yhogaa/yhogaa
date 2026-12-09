@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/stack.svg" width="100%" alt="Tech stack as multiple choice, graded 100. Answers: TypeScript, React Native, React and Next.js, Supabase, PostgreSQL, Deno edge functions, Gemini, RevenueCat, Figma, EAS Build.">
+  <img src="assets/stack.svg" width="100%" alt="Tech stack. Languages: TypeScript, JavaScript, SQL, Java, Dart. Mobile: React Native, Expo, EAS Build, Flutter. Web: React, Next.js, Tailwind CSS, Vercel. Backend and data: Supabase, PostgreSQL, Deno edge functions, MySQL. AI: Claude Code, Gemini API, pgvector. Product and design: Figma, Linear, RevenueCat, GitHub.">
 </p>
 
 <p align="center">
@@ -20,11 +20,11 @@
 </p>
 
 <p align="center">
-  <img src="assets/footer.svg" width="100%" alt="End of sheet. Check your answers before you submit. Pencils down. Say hi below.">
+  <a href="https://yhogafadrian.com/cv/fadrian-yhoga-pratama-cv.pdf"><img src="assets/footer.svg" width="100%" alt="End of sheet. Scan the QR code or click to open my CV."></a>
 </p>
 
 <p align="center">
-  <a href="https://aimasukptn.com/unduh"><img src="assets/chip-app.svg" width="15%" alt="aimasukptn app"></a>
+  <a href="https://aimasukptn.com/unduh"><img src="assets/chip-app.svg" width="15%" alt="aimasukptn"></a>
   <a href="https://yhogafadrian.com"><img src="assets/chip-website.svg" width="15%" alt="yhogafadrian.com"></a>
   <a href="mailto:yhogafadrian@gmail.com"><img src="assets/chip-email.svg" width="15%" alt="Email"></a>
   <a href="https://www.linkedin.com/in/fadrian-yhoga-pratama-284bb126a/"><img src="assets/chip-linkedin.svg" width="15%" alt="LinkedIn"></a>

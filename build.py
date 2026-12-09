@@ -1,5 +1,4 @@
 """Builds the answer-sheet SVGs for the profile README. Run: python3 build.py"""
-import base64
 from html import escape
 from pathlib import Path
 from textwrap import wrap
@@ -15,15 +14,11 @@ STYLE = f"""<style>
   .ring {{ fill: none; stroke: {INK}; stroke-width: .9; }}
   .box {{ fill: none; stroke: {INK}; stroke-width: .9; }}
   .dot {{ fill: {LEAD}; animation: pencil .25s ease-out both; }}
-  .tick {{ fill: none; stroke: {INK}; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-           stroke-dasharray: 40; animation: sign .5s ease-out both; }}
-  .stamp {{ animation: stamp .35s cubic-bezier(.2,1.6,.4,1) both; }}
-  @keyframes stamp {{ from {{ opacity: 0; transform: scale(1.6); }} to {{ opacity: 1; transform: scale(1); }} }}
   .sig {{ fill: none; stroke: {LEAD}; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
           stroke-dasharray: 600; animation: sign 1.6s ease-in-out both; }}
   @keyframes pencil {{ from {{ opacity: 0; transform: scale(.4); }} to {{ opacity: 1; transform: scale(1); }} }}
   @keyframes sign {{ from {{ stroke-dashoffset: 600; }} to {{ stroke-dashoffset: 0; }} }}
-  @media (prefers-reduced-motion: reduce) {{ .dot, .sig, .tick, .stamp {{ animation: none; }} }}
+  @media (prefers-reduced-motion: reduce) {{ .dot, .sig {{ animation: none; }} }}
 </style>"""
 
 
@@ -154,106 +149,89 @@ def experience():
     return sheet(W, y + 10, "".join(b), "Experience")
 
 
-def tick(x, y, delay):
-    return f'<path d="M{x} {y} l4 5 l9 -11" class="tick" style="animation-delay:{delay:.2f}s"/>'
-
-
-def stack():
-    qs = [
-        ("Language I think in", ["Java", "Python", "TypeScript", "Go", "Dart"], 2),
-        ("Mobile apps", ["Flutter", "React Native", "SwiftUI", "Kotlin", "Ionic"], 1),
-        ("Web", ["Vue", "Angular", "React/Next", "Svelte", "Django"], 2),
-        ("Backend", ["Firebase", "Supabase", "Express", "NestJS", "Laravel"], 1),
-        ("Database", ["MongoDB", "MySQL", "Postgres", "Oracle", "SQLite"], 2),
-        ("Serverless", ["Lambda", "Deno edge", "Workers", "Cloud Run", "Netlify"], 1),
-        ("AI in the product", ["GPT", "Llama", "Mistral", "Gemini", "Cohere"], 3),
-        ("In-app payments", ["Stripe", "Xendit", "RevenueCat", "Paddle", "Adyen"], 2),
-        ("Design", ["Sketch", "Figma", "XD", "Canva", "Framer"], 1),
-        ("Ship mobile builds", ["Jenkins", "EAS Build", "Bitrise", "CircleCI", "Codemagic"], 1),
-    ]
-    b = [section_head("SECTION 2 · TECH STACK", "choose the one best answer")]
-    for i, (q, opts, ans) in enumerate(qs):
-        x, y = 44 + (i % 2) * 420, 74 + (i // 2) * 46
-        d = .3 + i * .16
-        b.append(t(x, y, f"{i + 1:02d}. {q}", 11))
-        for k, opt in enumerate(opts):
-            ox = x + k * 80
-            b.append(bubble(ox + 6, y + 18, "ABCDE"[k], k == ans, d))
-            b.append(t(ox + 15, y + 21, opt, 8, "lead" if k == ans else "ink", **({"font_weight": 700} if k == ans else {})))
-        b.append(tick(x + 300, y - 6, d + 1.8))
-    sy = 74 + 5 * 46
-    b.append(f'<line x1="44" y1="{sy}" x2="852" y2="{sy}" stroke="{INK}" stroke-width=".6" stroke-dasharray="3 3"/>')
-    b.append(t(44, sy + 22, "FOR THE GRADER ONLY", 7, "ink", letter_spacing=1))
-    b.append(t(44, sy + 40, "correct 10 · wrong 0 · blank 0", 10))
-    cx, cy = 770, sy + 26
-    b.append(f'<g class="stamp" style="animation-delay:3.8s;transform-origin:{cx}px {cy}px">'
-             f'<g transform="rotate(-9 {cx} {cy})" opacity=".9">'
-             f'<ellipse cx="{cx}" cy="{cy}" rx="44" ry="26" fill="none" stroke="{INK}" stroke-width="2.2"/>'
-             f'<ellipse cx="{cx}" cy="{cy}" rx="39" ry="21" fill="none" stroke="{INK}" stroke-width=".8"/>'
-             + t(cx, cy + 9, "100", 26, "ink", text_anchor="middle", font_weight=700) + "</g></g>")
-    return sheet(W, sy + 66, "".join(b), "Tech stack as a multiple-choice answer sheet, graded 100")
-
-
-PROJECTS = [
-    ("yukmasak", "2026", "Finds recipes from the ingredients already in your fridge."),
-    ("Setahun.id", "2026", "A year-long mood journal drawn as a dot calendar, with AI daily notes."),
-    ("GymYuk", "2026", "A gym training tracker with exercise guides."),
-    ("Ana & co", "2026", "A platform where creators join brand affiliate and KOL programs."),
-    ("AV's Intelligence Portal", "2025", "A flood map with real-time and historical data."),
-    ("LANCAR", "2025", "A point-of-sale system for small businesses, built with an industry partner."),
+STACK = [
+    ("LANGUAGES", ["TypeScript", "JavaScript", "SQL", "Java", "Dart"]),
+    ("MOBILE", ["React Native", "Expo", "EAS Build", "Flutter"]),
+    ("WEB", ["React", "Next.js", "Tailwind CSS", "Vercel"]),
+    ("BACKEND & DATA", ["Supabase", "PostgreSQL", "Deno edge functions", "MySQL"]),
+    ("AI", ["Claude Code", "Gemini API", "pgvector (RAG)"]),
+    ("PRODUCT & DESIGN", ["Figma", "Linear", "RevenueCat", "GitHub"]),
 ]
 
 
-def project_card(i, name, year, desc):
-    w, h = 440, 330
-    shot = base64.b64encode((Path(__file__).parent / "shots" / f"project-{i + 1}.jpg").read_bytes()).decode()
-    px, py, pw, ph = 36, 48, 384, 196
-    b = [t(36, 30, f"ATTACHMENT {i + 1:02d}", 8, "ink", letter_spacing=1),
+def stack():
+    b = [section_head("SECTION 2 · TECH STACK", "fill in every bubble that applies")]
+    colw, top, row = 274, 64, 22
+    n = 0
+    for g, (label, items) in enumerate(STACK):
+        x = 44 + (g % 3) * colw
+        y = top + (g // 3) * 172
+        b.append(t(x, y + 8, label, 8, "ink", letter_spacing=1))
+        b.append(f'<rect x="{x}" y="{y + 14}" width="{colw - 14}" height="{14 + 5 * row}" class="box"/>')
+        for k, item in enumerate(items):
+            iy = y + 34 + k * row
+            b.append(bubble(x + 16, iy, "", True, .3 + n * .1) + t(x + 30, iy + 4, item, 11.5, font_weight=700 if k == 0 else 400))
+            n += 1
+        for k in range(len(items), 5):
+            iy = y + 34 + k * row
+            b.append(f'<line x1="{x + 30}" y1="{iy + 5}" x2="{x + colw - 30}" y2="{iy + 5}" stroke="{FAINT}" stroke-width="1"/>')
+    return sheet(W, top + 2 * 172 + 4, "".join(b), "Tech stack: " + "; ".join(f"{l}: {', '.join(i)}" for l, i in STACK))
+
+
+# (name, year, kind, description)
+PROJECTS = [
+    ("yukmasak", "2026", "Personal project", "Finds recipes from the ingredients already in your fridge."),
+    ("Setahun.id", "2026", "Personal project", "A year-long mood journal drawn as a dot calendar, with AI daily notes."),
+    ("GymYuk", "2026", "Personal project", "A gym training tracker with exercise guides."),
+    ("Ana & co", "2026", "Professional project", "A platform where creators join brand affiliate and KOL programs."),
+    ("AV's Intelligence Portal", "2025", "Personal project", "A flood map with real-time and historical data."),
+    ("LANCAR", "2025", "Course project, industry partner", "A point-of-sale system for small businesses."),
+]
+
+
+def project_card(i, name, year, kind, desc):
+    w, h = 440, 168
+    b = [t(36, 30, f"ESSAY {i + 1:02d}", 8, "ink", letter_spacing=1),
          t(w - 20, 30, year, 9, "ink", text_anchor="end"),
          f'<line x1="36" y1="38" x2="{w - 20}" y2="38" stroke="{INK}" stroke-width="1"/>',
-         f'<clipPath id="c{i}"><rect x="{px}" y="{py}" width="{pw}" height="{ph}"/></clipPath>',
-         f'<image href="data:image/jpeg;base64,{shot}" x="{px}" y="{py}" width="{pw}" height="{ph}" '
-         f'preserveAspectRatio="xMidYMin slice" clip-path="url(#c{i})"/>',
-         f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="none" stroke="{LEAD}" stroke-width="1"/>',
-         # Tape holding the photo to the sheet.
-         f'<rect x="{px - 10}" y="{py - 6}" width="54" height="16" fill="#F3E3B5" opacity=".85" transform="rotate(-24 {px + 17} {py + 2})"/>',
-         f'<rect x="{px + pw - 44}" y="{py - 6}" width="54" height="16" fill="#F3E3B5" opacity=".85" transform="rotate(22 {px + pw - 17} {py + 2})"/>',
-         t(36, 272, name, 16, font_weight=700),
-         t(w - 20, 272, "open ->", 9, "ink", text_anchor="end", text_decoration="underline")]
-    for k, line in enumerate(wrap(desc, 60)[:2]):
-        b.append(f'<line x1="36" y1="{295 + k * 17}" x2="{w - 20}" y2="{295 + k * 17}" stroke="{FAINT}" stroke-width="1"/>')
-        b.append(t(38, 291 + k * 17, line, 10))
+         t(36, 66, name, 17, font_weight=700),
+         t(36, 84, kind, 9, "ink")]
+    lines = wrap(desc, 58)
+    for k in range(2):
+        ly = 110 + k * 19
+        b.append(f'<line x1="36" y1="{ly + 4}" x2="{w - 20}" y2="{ly + 4}" stroke="{FAINT}" stroke-width="1"/>')
+        if k < len(lines):
+            b.append(t(38, ly, lines[k], 10.5))
+    b.append(t(w - 20, h - 16, "open project", 9, "ink", text_anchor="end", text_decoration="underline"))
     return sheet(w, h, "".join(b), f"{name}: {desc}")
 
 
 def footer():
-    # Decorative barcode, widths taken from the profile URL so it never changes between builds.
-    bars, x = [], 560
-    for ch in "github.com/yhogaa" * 2:
-        for bit in format(ord(ch), "07b")[:4]:
-            wbar = 1 + int(bit) * 2
-            bars.append(f'<rect x="{x}" y="26" width="{wbar}" height="44" class="lead"/>')
-            x += wbar + 2
-            if x > 852:
-                break
-        if x > 852:
-            break
-    b = [t(44, 40, "END OF SHEET", 13, "ink", font_weight=700, letter_spacing=1),
-         t(44, 60, "Check your answers before you submit.", 10.5),
-         t(44, 80, "Pencils down. Say hi below.", 10.5, "ink"),
-         "".join(bars), t(706, 84, "YHOGAA-2026-12", 8, "ink", text_anchor="middle", letter_spacing=2)]
-    return sheet(W, 104, "".join(b), "End of sheet")
+    # QR to the CV, from qr-cv.txt (made once with the qrcode npm package; regenerate it if the CV URL changes).
+    rows = (Path(__file__).parent / "qr-cv.txt").read_text().split()
+    cell, qx, qy = 3, 760, 18
+    qr = "".join(f'<rect x="{qx + x * cell}" y="{qy + y * cell}" width="{cell}" height="{cell}" class="lead"/>'
+                 for y, r in enumerate(rows) for x, c in enumerate(r) if c == "1")
+    size = len(rows) * cell
+    b = [t(44, 44, "END OF SHEET", 13, "ink", font_weight=700, letter_spacing=1),
+         t(44, 66, "Check your answers before you submit.", 10.5),
+         t(44, 86, "Pencils down. Say hi below.", 10.5, "ink"),
+         f'<rect x="{qx - 6}" y="{qy - 6}" width="{size + 12}" height="{size + 12}" fill="#fff" stroke="{INK}" stroke-width=".9"/>',
+         qr, t(qx - 16, qy + size / 2 - 4, "SCAN FOR", 8, "ink", text_anchor="end", letter_spacing=1),
+         t(qx - 16, qy + size / 2 + 10, "MY CV", 11, text_anchor="end", font_weight=700, letter_spacing=1)]
+    return sheet(W, size + 36, "".join(b), "End of sheet. QR code to the CV.")
 
 
 def chip(label):
     w, h = 132, 40
     b = (f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="6" fill="{PAPER}" stroke="{INK}"/>'
-         + bubble(20, 20, "", True, .2) + t(34, 24, label, 11, font_weight=700, letter_spacing=1))
+         + bubble(20, 20, "", True, .2) + t(34, 24, label, 10.5 if len(label) > 9 else 11, font_weight=700, letter_spacing=.6))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img">'
             f"<title>{escape(label)}</title>{STYLE}{b}</svg>")
 
 
-CHIPS = ["APP", "WEBSITE", "EMAIL", "LINKEDIN", "INSTAGRAM", "CV"]
+CHIPS = [("app", "AIMASUKPTN"), ("website", "WEBSITE"), ("email", "EMAIL"), ("linkedin", "LINKEDIN"),
+         ("instagram", "INSTAGRAM"), ("cv", "CV")]
 
 OUT.mkdir(exist_ok=True)
 for old in OUT.glob("*.svg"):
@@ -264,6 +242,6 @@ for old in OUT.glob("*.svg"):
 for i, p in enumerate(PROJECTS):
     (OUT / f"project-{i + 1}.svg").write_text(project_card(i, *p))
 (OUT / "footer.svg").write_text(footer())
-for c in CHIPS:
-    (OUT / f"chip-{c.lower()}.svg").write_text(chip(c))
+for key, label in CHIPS:
+    (OUT / f"chip-{key}.svg").write_text(chip(label))
 print("built", len(list(OUT.iterdir())), "files")

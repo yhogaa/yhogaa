@@ -4,13 +4,9 @@
   .ring { fill: none; stroke: #C63A55; stroke-width: .9; }
   .box { fill: none; stroke: #C63A55; stroke-width: .9; }
   .dot { fill: #232323; animation: pencil .25s ease-out both; }
-  .tick { fill: none; stroke: #C63A55; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-           stroke-dasharray: 40; animation: sign .5s ease-out both; }
-  .stamp { animation: stamp .35s cubic-bezier(.2,1.6,.4,1) both; }
-  @keyframes stamp { from { opacity: 0; transform: scale(1.6); } to { opacity: 1; transform: scale(1); } }
   .sig { fill: none; stroke: #232323; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
           stroke-dasharray: 600; animation: sign 1.6s ease-in-out both; }
   @keyframes pencil { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
   @keyframes sign { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
-  @media (prefers-reduced-motion: reduce) { .dot, .sig, .tick, .stamp { animation: none; } }
-</style><rect x=".5" y=".5" width="131" height="39" rx="6" fill="#FBF7EF" stroke="#C63A55"/><circle cx="20" cy="20" r="4.6" class="ring"/><text x="20" y="21.9" font-size="5.4" class="ink" text-anchor="middle"></text><circle cx="20" cy="20" r="5" class="dot" style="animation-delay:0.20s;transform-origin:20px 20px"/><text x="34" y="24" font-size="11" class="lead" font-weight="700" letter-spacing="1">EMAIL</text></svg>
+  @media (prefers-reduced-motion: reduce) { .dot, .sig { animation: none; } }
+</style><rect x=".5" y=".5" width="131" height="39" rx="6" fill="#FBF7EF" stroke="#C63A55"/><circle cx="20" cy="20" r="4.6" class="ring"/><text x="20" y="21.9" font-size="5.4" class="ink" text-anchor="middle"></text><circle cx="20" cy="20" r="5" class="dot" style="animation-delay:0.20s;transform-origin:20px 20px"/><text x="34" y="24" font-size="11" class="lead" font-weight="700" letter-spacing="0.6">EMAIL</text></svg>
