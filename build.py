@@ -56,7 +56,7 @@ def header():
     # Right-hand fields.
     fx, fields = 340, [
         ("NAMA LENGKAP", ["Fadrian Yhoga Pratama"]),
-        ("PEKERJAAN", ["Software Engineer, Moladin", "Founding Product Engineer, aimasukptn"]),
+        ("PEKERJAAN", ["Founding Product Engineer, aimasukptn", "prev. Software Engineer, Moladin"]),
         ("KAMPUS", ["Ilmu Komputer, Universitas Indonesia"]),
         ("DOMISILI", ["Jakarta"]),
     ]
