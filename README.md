@@ -1,36 +1,33 @@
 <p align="center">
-  <img src="assets/header.svg" width="100%" alt="An exam answer sheet. The name grid spells FADRIAN YHOGA in pencil-filled bubbles. Fields: Fadrian Yhoga Pratama; Founding Product Engineer at aimasukptn, previously Software Engineer at Moladin; Computer Science, Universitas Indonesia; Jakarta.">
+  <img src="assets/header.svg" width="100%" alt="An exam answer sheet. The name grid spells FADRIAN YHOGA in pencil-filled bubbles. Full name: Fadrian Yhoga Pratama. Role: Founding Product Engineer at aimasukptn, previously Software Engineer at Moladin. Education: Computer Science, Universitas Indonesia. Location: Jakarta, Indonesia.">
 </p>
 
-I build **[aimasukptn](https://aimasukptn.com)**, a study app for Indonesian students preparing for the UTBK and TKA on their own. The answer sheet above is a nod to them. Before this, I built internal tools at **Moladin**.
-
-### Riwayat · experience
-
-| When | Role | Where | What I do |
-| -- | -- | -- | -- |
-| 2026 – now | Founding Product Engineer | [aimasukptn](https://aimasukptn.com) | Build the mobile app ([App Store](https://apps.apple.com/app/id6758913269), [Play Store](https://play.google.com/store/apps/details?id=com.aimasukptn.app)) and the web |
-| 2026 | Software Engineer | Moladin | Built and maintained internal products used by real teams, end to end |
-| 2026 | Teaching Assistant, Human Computer Interaction | Fasilkom UI | Run lab sessions, teach HCI principles, assess student projects |
-| 2025 – 26 | Frontend Developer Intern | Moladin | Built internal web tools in React |
-| 2025 – 26 | Co-Founder | Parfum Orang Biasa | Ran a local fragrance brand: product, branding, marketing, e-commerce |
+<p align="center">
+  <img src="assets/experience.svg" width="100%" alt="Experience. 2026 to now: Founding Product Engineer, aimasukptn. 2026: Software Engineer, Moladin. 2026: Teaching Assistant, Human Computer Interaction, Fasilkom UI. 2025 to 2026: Frontend Developer Intern, Moladin. 2025 to 2026: Co-Founder, Parfum Orang Biasa.">
+</p>
 
 <p align="center">
   <img src="assets/stack.svg" width="100%" alt="Tech stack as multiple choice. Answers: TypeScript, React Native, React and Next.js, Supabase, PostgreSQL, Figma.">
 </p>
 
-### Lembar kerja · things I made
+<p align="center">
+  <a href="https://yukmasak.vercel.app"><img src="assets/project-1.svg" width="49%" alt="yukmasak: finds recipes from the ingredients already in your fridge."></a>
+  <a href="https://setahun.vercel.app"><img src="assets/project-2.svg" width="49%" alt="Setahun.id: a year-long mood journal drawn as a dot calendar, with AI daily notes."></a>
+  <a href="https://gym-yuk.vercel.app"><img src="assets/project-3.svg" width="49%" alt="GymYuk: a gym training tracker with exercise guides."></a>
+  <a href="https://creator.ananco.id"><img src="assets/project-4.svg" width="49%" alt="Ana and co: a platform where creators join brand affiliate and KOL programs."></a>
+  <a href="https://avsintelligenceportal.vercel.app"><img src="assets/project-5.svg" width="49%" alt="AV's Intelligence Portal: a flood map with real-time and historical data."></a>
+  <a href="https://dkn-pos-umkm-fe.vercel.app"><img src="assets/project-6.svg" width="49%" alt="LANCAR: a point-of-sale system for small businesses, built with an industry partner."></a>
+</p>
 
-- **[yukmasak](https://yukmasak.vercel.app)**: finds recipes from what is already in your fridge.
-- **[Setahun.id](https://setahun.vercel.app)**: a year-long mood journal drawn as a dot calendar, with AI daily notes.
-- **[GymYuk](https://gym-yuk.vercel.app)**: a gym training tracker with exercise guides.
-- **[Ana & co](https://creator.ananco.id)**: a platform where creators join brand affiliate and KOL programs.
-- **[AV's Intelligence Portal](https://avsintelligenceportal.vercel.app)**: a flood map with real-time and historical data.
-- **[LANCAR](https://dkn-pos-umkm-fe.vercel.app)**: a point-of-sale system for small businesses, built with an industry partner.
+<p align="center">
+  <img src="assets/footer.svg" width="100%" alt="End of sheet. Check your answers before you submit.">
+</p>
 
-More on **[yhogafadrian.com](https://yhogafadrian.com)**.
-
-### Kumpulkan · say hi
-
-[Email](mailto:yhogafadrian@gmail.com) · [LinkedIn](https://www.linkedin.com/in/fadrian-yhoga-pratama-284bb126a/) · [Instagram](https://instagram.com/yhogafadrian) · [CV](https://yhogafadrian.com/cv/fadrian-yhoga-pratama-cv.pdf)
-
-<sub>Periksa kembali jawaban Anda sebelum dikumpulkan.</sub>
+<p align="center">
+  <a href="https://aimasukptn.com">aimasukptn</a> ·
+  <a href="https://yhogafadrian.com">yhogafadrian.com</a> ·
+  <a href="mailto:yhogafadrian@gmail.com">Email</a> ·
+  <a href="https://www.linkedin.com/in/fadrian-yhoga-pratama-284bb126a/">LinkedIn</a> ·
+  <a href="https://instagram.com/yhogafadrian">Instagram</a> ·
+  <a href="https://yhogafadrian.com/cv/fadrian-yhoga-pratama-cv.pdf">CV</a>
+</p>

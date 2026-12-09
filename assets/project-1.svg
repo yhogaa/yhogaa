@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="128" viewBox="0 0 440 128" role="img"><title>yukmasak: Finds recipes from the ingredients already in your fridge.</title><style>
+  text { font-family: ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .ink { fill: #C63A55; } .lead { fill: #232323; }
+  .ring { fill: none; stroke: #C63A55; stroke-width: .9; }
+  .box { fill: none; stroke: #C63A55; stroke-width: .9; }
+  .dot { fill: #232323; animation: pencil .25s ease-out both; }
+  .sig { fill: none; stroke: #232323; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+          stroke-dasharray: 600; animation: sign 1.6s ease-in-out both; }
+  @keyframes pencil { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+  @keyframes sign { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) { .dot, .sig { animation: none; } }
+</style><rect x=".5" y=".5" width="439" height="127" rx="10" fill="#FBF7EF" stroke="#E9B9C2"/><rect x="10" y="28" width="9" height="4" class="lead"/><rect x="10" y="46" width="9" height="4" class="lead"/><rect x="10" y="64" width="9" height="4" class="lead"/><rect x="10" y="82" width="9" height="4" class="lead"/><rect x="10" y="100" width="9" height="4" class="lead"/><text x="36" y="30" font-size="8" class="ink" letter-spacing="1">SECTION 3 · PROJECT 01</text><text x="420" y="30" font-size="9" class="ink" text-anchor="end">2026</text><line x1="36" y1="38" x2="420" y2="38" stroke="#C63A55" stroke-width="1"/><text x="36" y="62" font-size="15" class="lead" font-weight="700">yukmasak</text><text x="36" y="84" font-size="10" class="lead">Finds recipes from the ingredients already in your fridge.</text><text x="420" y="114" font-size="8" class="ink" text-anchor="end" text-decoration="underline">open the answer</text></svg>
