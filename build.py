@@ -329,7 +329,6 @@ def attendance(cal):
             f".scrib {{ animation: scrib {sweep / len(weeks) * 2:.3f}s ease-in-out infinite alternate; }}"]
     b.append(f'<g class="glide"><g class="scrib"><g transform="rotate(-16) scale(.7)">{pencil_body()}</g></g></g>')
     ly = int(gy + 7 * sp + 14)
-    b.append(t(44, ly + 4, "Every commit fills a bubble. Darker means more that day.", 9.5, "ink"))
     lx = 852 - 5 * 16
     b.append(t(lx - 8, ly + 4, "light", 8, "ink", text_anchor="end"))
     for i, f in enumerate([0, .3, .55, .8, 1]):
