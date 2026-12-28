@@ -68,8 +68,6 @@ Ran a local fragrance brand end to end: product, branding, digital marketing, e-
 
 ## Shops
 
-Every shop is a project. Click one to walk in.
-
 <p align="center">
 <a href="https://www.roblox.com/games/136870356296764/Monster-Industries"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/game-night.svg?v=11"><img src="assets/game-day.svg?v=11" width="100%" alt="Monster Industries: my Roblox action RPG. Raise and evolve pet monsters, then team up with friends to fight giant bosses."></picture></a>
 </p>
