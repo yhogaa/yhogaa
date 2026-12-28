@@ -1,380 +1,548 @@
-"""Builds the answer-sheet SVGs for the profile README. Run: python3 build.py"""
-import sys
+"""Draws the 8-bit profile README. Needs Pillow. Run: python3 build.py
+
+Every picture is painted on a small pixel grid, then written as SVG paths, one per colour.
+Refresh the farm first with:
+  gh api graphql -f query='{user(login:"yhogaa"){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}' > contrib.json
+"""
+import json
+import random
 from datetime import date
 from html import escape
 from pathlib import Path
-from textwrap import wrap
 
-PAPER, INK, LEAD, FAINT = "#FBF7EF", "#C63A55", "#232323", "#E9B9C2"
-MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
-OUT = Path(__file__).parent / "assets"
-W = 896
+from PIL import Image, ImageDraw, ImageFont
 
-STYLE = f"""<style>
-  text {{ font-family: {MONO}; }}
-  .ink {{ fill: {INK}; }} .lead {{ fill: {LEAD}; }}
-  .ring {{ fill: none; stroke: {INK}; stroke-width: .9; }}
-  .box {{ fill: none; stroke: {INK}; stroke-width: .9; }}
-  .dot {{ fill: {LEAD}; animation: pencil .25s ease-out both; }}
-  .sig {{ fill: none; stroke: {LEAD}; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
-          stroke-dasharray: 600; animation: sign 1.6s ease-in-out both; }}
-  @keyframes pencil {{ from {{ opacity: 0; transform: scale(.4); }} to {{ opacity: 1; transform: scale(1); }} }}
-  @keyframes sign {{ from {{ stroke-dashoffset: 600; }} to {{ stroke-dashoffset: 0; }} }}
-  @media (prefers-reduced-motion: reduce) {{ .dot, .sig {{ animation: none; }} }}
-</style>"""
+ROOT = Path(__file__).parent
+OUT = ROOT / "assets"
+W = 280
+BIG = ImageFont.truetype(str(ROOT / "fonts/PressStart2P-Regular.ttf"), 8)
+HUGE = ImageFont.truetype(str(ROOT / "fonts/PressStart2P-Regular.ttf"), 16)
 
 
-def t(x, y, s, size, cls="lead", **kw):
-    attrs = "".join(f' {k.replace("_", "-")}="{v}"' for k, v in kw.items())
-    return f'<text x="{x}" y="{y}" font-size="{size}" class="{cls}"{attrs}>{escape(s)}</text>'
+class Lcd:
+    """The classic 5x7 LCD letters, space to z: five bytes a letter, one per column, lowest bit on top."""
+    COLS = bytes.fromhex(
+        "0000000000 00005F0000 0007000700 147F147F14 242A7F2A12 2313086462 3649562050 0008070300 001C224100 0041221C00"
+        "2A1C7F1C2A 08083E0808 0080703000 0808080808 0000606000 2010080402 3E5149453E 00427F4000 7249494946 2141494D33"
+        "1814127F10 2745454539 3C4A494931 4121110907 3649494936 464949291E 0000140000 0040340000 0008142241 1414141414"
+        "0041221408 0201590906 3E415D594E 7C1211127C 7F49494936 3E41414122 7F4141413E 7F49494941 7F09090901 3E41415173"
+        "7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F021C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E"
+        "7F09192946 2649494932 03017F0103 3F4040403F 1F2040201F 3F4038403F 6314081463 0304780403 6159494D43 007F414141"
+        "0204081020 004141417F 0402010204 4040404040 0003070800 2054547840 7F28444438 3844444428 384444287F 3854545418"
+        "00087E0902 18A4A49C78 7F08040478 00447D4000 2040403D00 7F10284400 00417F4000 7C04780478 7C08040478 3844444438"
+        "FC18242418 18242418FC 7C08040408 4854545424 04043F4424 3C4040207C 1C2040201C 3C4030403C 4428102844 4C9090907C"
+        "4464544C44".replace(" ", ""))
+
+    def glyph(self, ch):
+        i = (ord(ch) - 32) * 5
+        cols = self.COLS[i:i + 5].strip(b"\0") if ch != " " else bytes(3)
+        assert cols and i < len(self.COLS), ch
+        return cols
+
+    def getlength(self, s):
+        return sum(len(self.glyph(c)) + 1 for c in s) - 1
 
 
-def sheet(w, h, body, title):
-    # Timing marks down the left edge, like the OMR track on a real sheet.
-    marks = "".join(f'<rect x="10" y="{y}" width="9" height="4" class="lead"/>' for y in range(28, h - 20, 18))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img">'
-            f"<title>{escape(title)}</title>{STYLE}"
-            f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="10" fill="{PAPER}" stroke="{FAINT}"/>'
-            f"{marks}{body}</svg>")
+BODY = Lcd()
+
+INK, CREAM, PINK, ROSE, GOLD, MINT = "#1B1830", "#FFF4E0", "#E8506E", "#A8324F", "#F6C453", "#5FC9A0"
+PANEL, SLOT, MUTED = "#262244", "#393463", "#B9B2DC"
+THEME = {
+    "day": dict(sky=["#8CC3E4", "#A6D2EA", "#C3E1EE", "#E2F0F0"], far="#9CC4D6", near="#78A9C2", lit="#B9DCE8",
+                grass="#7DB46C", blade="#64994F", road="#D8C3A0", edge="#B99F78", soil="#9A6B4A", furrow="#7F563B", title=INK, under=CREAM),
+    "night": dict(sky=["#15173A", "#1D2050", "#2A2C66", "#41397A"], far="#2B2E66", near="#1F2250", lit="#F6C453",
+                  grass="#2F5D55", blade="#3F7568", road="#5B5480", edge="#443E68", soil="#5C4048", furrow="#483139", title=CREAM, under=ROSE),
+}
+
+YHOGA_TOP = """
+....KKKKKK....
+...KKKKKKKK...
+..KKKKKKKKKK..
+..KKKSSSSSKK..
+..KKSSSSSSSK..
+..KSSESSSES...
+..KSSESSSES...
+...SSSSSSSS...
+...SSSSssS....
+....SSSSS.....
+...HHhWhHH....
+..HHHHWHHHH...
+..HHHHHHHHH...
+..HhHHHHHhH...
+..HhHHHHHhH...
+..SShhhhhSS...
+....PPPPP.....
+"""
+STAND = "....PPPPP.....\n....PP.PP.....\n....PP.PP.....\n....BBB.BBB..."
+STRIDE = "...PPPPPPP....\n..PPP...PPP...\n..PP.....PP...\n..BBB....BBB.."
+SKIN = dict(K="#3B2A2E", S="#EDB992", s="#CB8F6C", E="#1B1830", H=PINK, h=ROSE, W=CREAM, P="#4A5A94", B="#FFF4E0")
 
 
-def section_head(title, hint, right=W - 44):
-    return (t(44, 36, title, 12, "ink", font_weight=700, letter_spacing=1)
-            + t(right, 36, hint, 9, "ink", text_anchor="end")
-            + f'<line x1="44" y1="46" x2="{right}" y2="46" stroke="{INK}" stroke-width="1.4"/>')
+class Art:
+    def __init__(self, w, h, bg=None):
+        self.im = Image.new("RGBA", (w, h), bg or (0, 0, 0, 0))
+        self.d = ImageDraw.Draw(self.im)
+        self.d.fontmode = "1"
+        self.w, self.h = w, h
+
+    def r(self, x, y, w, h, c):
+        self.d.rectangle((x, y, x + w - 1, y + h - 1), fill=c)
+
+    def oval(self, x, y, w, h, c):
+        self.d.ellipse((x, y, x + w - 1, y + h - 1), fill=c)
+
+    def t(self, x, y, s, c=CREAM, font=BODY, room=None):
+        wide = font.getlength(s)
+        assert wide <= (room or self.w - x), f"{s!r} is {wide} wide, room {room or self.w - x}"
+        if font is not BODY:
+            return self.d.text((x, y), s, font=font, fill=c)
+        for ch in s:
+            for col in font.glyph(ch):
+                for j in range(8):
+                    if col >> j & 1:
+                        self.r(x, y + 2 + j, 1, 1, c)
+                x += 1
+            x += 1
+
+    def mid(self, x, w, y, s, c=CREAM, font=BIG):
+        self.t(x + int((w - font.getlength(s)) // 2), y, s, c, font, w)
+
+    def map(self, x, y, rows, colours):
+        for j, row in enumerate(rows.strip("\n").split("\n")):
+            for i, ch in enumerate(row):
+                if ch in colours:
+                    self.r(x + i, y + j, 1, 1, colours[ch])
+
+    def png(self, x, y, name, k=1):
+        im = Image.open(ROOT / f"art/{name}.png").convert("RGBA")
+        im = im.resize((im.width * k, im.height * k), 0)
+        self.im.alpha_composite(im, (x, y))
+
+    def panel(self, x, y, w, h, fill=PANEL, line=CREAM):
+        self.r(x + 2, y, w - 4, h, line); self.r(x, y + 2, w, h - 4, line); self.r(x + 1, y + 1, w - 2, h - 2, line)
+        self.r(x + 2, y + 2, w - 4, h - 4, fill)
+
+    def svg(self):
+        px, runs, out = self.im.load(), {}, {}
+        for y in range(self.h):
+            x = 0
+            while x < self.w:
+                c, a = px[x, y], x
+                while x < self.w and px[x, y] == c:
+                    x += 1
+                if c[3]:
+                    # Same run right above: grow that rectangle instead of starting a new one.
+                    key = (a, x, c)
+                    if key in runs and runs[key][0] + runs[key][1] == y:
+                        runs[key][1] += 1
+                    else:
+                        runs[key] = box = [y, 1]
+                        out.setdefault(c, []).append((a, x - a, box))
+        return "".join(f'<path fill="#{c[0]:02x}{c[1]:02x}{c[2]:02x}" d="'
+                       + "".join(f"M{x} {b[0]}h{w}v{b[1]}h-{w}z" for x, w, b in v) + '"/>' for c, v in out.items())
 
 
-def bubble(cx, cy, label, filled, delay):
-    s = f'<circle cx="{cx}" cy="{cy}" r="4.6" class="ring"/>'
-    s += t(cx, cy + 1.9, label, 5.4, "ink", text_anchor="middle")
-    if filled:
-        s += (f'<circle cx="{cx}" cy="{cy}" r="5" class="dot" '
-              f'style="animation-delay:{delay:.2f}s;transform-origin:{cx}px {cy}px"/>')
-    return s
+def save(name, w, h, body, title, css=""):
+    style = f"<style>{css}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>" if css else ""
+    (OUT / f"{name}.svg").write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w * 3}" height="{h * 3}" viewBox="0 0 {w} {h}" '
+        f'shape-rendering="crispEdges" role="img"><title>{escape(title)}</title>{style}{body}</svg>')
 
 
-def header():
-    name, letters = "FADRIAN YHOGA", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    x0, top, col, row = 44, 96, 21, 11.6
-    b = [t(44, 38, "LEMBAR JAWABAN", 15, "ink", font_weight=700, letter_spacing=1),
-         t(44, 54, "answer sheet · use a 2B pencil", 9, "ink"),
-         t(852, 38, "github.com/yhogaa", 11, "ink", text_anchor="end"),
-         f'<line x1="44" y1="64" x2="852" y2="64" stroke="{INK}" stroke-width="1.4"/>',
-         t(44, 82, "CANDIDATE NAME", 8, "ink")]
-    filled = 0
-    for i, ch in enumerate(name):
-        x = x0 + i * col
-        b.append(f'<rect x="{x}" y="{top - 8}" width="{col - 3}" height="16" class="box"/>')
-        b.append(t(x + (col - 3) / 2, top + 4, ch.strip(), 11, text_anchor="middle"))
-        for j, L in enumerate(letters):
-            hit = ch == L
-            b.append(bubble(x + (col - 3) / 2, top + 22 + j * row, L, hit, .4 + filled * .18))
-            filled += hit
-    fx, fields = 340, [
-        ("FULL NAME", ["Fadrian Yhoga Pratama"]),
-        ("ROLE", ["Founding Product Engineer, aimasukptn", "prev. Software Engineer, Moladin"]),
-        ("EDUCATION", ["Computer Science, Universitas Indonesia"]),
-        ("LOCATION", ["Jakarta, Indonesia"]),
-    ]
-    y = 88
-    for label, lines in fields:
-        hgt = 14 + 17 * len(lines)
-        b.append(t(fx, y, label, 8, "ink"))
-        b.append(f'<rect x="{fx}" y="{y + 5}" width="512" height="{hgt}" class="box"/>')
-        b += [t(fx + 10, y + 22 + k * 17, line, 13) for k, line in enumerate(lines)]
-        y += hgt + 24
-    b.append(t(fx, y, "SIGNATURE", 8, "ink"))
-    b.append(f'<rect x="{fx}" y="{y + 5}" width="200" height="58" class="box"/>')
-    sig = (f"M{fx+18} {y+48} C{fx+26} {y+18} {fx+40} {y+14} {fx+38} {y+34} S{fx+30} {y+56} {fx+44} {y+44} "
-           f"C{fx+56} {y+34} {fx+60} {y+26} {fx+66} {y+40} S{fx+78} {y+50} {fx+86} {y+36} "
-           f"C{fx+92} {y+26} {fx+100} {y+30} {fx+98} {y+42} S{fx+112} {y+52} {fx+124} {y+36} "
-           f"C{fx+132} {y+26} {fx+142} {y+30} {fx+140} {y+44} L{fx+150} {y+30} M{fx+30} {y+56} L{fx+176} {y+50}")
-    b.append(f'<path d="{sig}" class="sig" style="animation-delay:{.4 + filled * .18:.2f}s"/>')
-    b.append(t(fx + 220, y + 26, "Do not fold.", 9, "ink"))
-    b.append(t(fx + 220, y + 42, "Commit often.", 9, "ink"))
-    hop_svg, hop_css = hopper(668, 404, "ABCDE", 40, 4.0, .62, 20)
-    b.append(hop_svg)
-    return with_css(sheet(W, 430, "".join(b), "Answer sheet with the name Fadrian Yhoga filled in bubble by bubble"), hop_css)
+def yhoga(legs=STAND):
+    a = Art(14, 21)
+    a.map(0, 0, YHOGA_TOP.strip("\n") + "\n" + legs, SKIN)
+    return a.svg()
 
 
-# (start, end, role, place, notes). end "now" = still active; a single year means it started and ended that year.
-EXPERIENCE = [
-    ("2026", "now", "Founding Product Engineer", "aimasukptn",
-     "Build the aimasukptn mobile app (iOS, Android) and web for students preparing for UTBK and TKA on their own."),
-    ("2026", "2026", "Software Engineer", "Moladin",
-     "Built and maintained internal products used by real teams, shipping software end to end."),
-    ("2026", "2026", "Teaching Assistant, HCI", "Fasilkom UI",
-     "Guided lab sessions, walked students through HCI principles, assessed projects and assignments."),
-    ("2025", "2026", "Frontend Developer Intern", "Moladin",
-     "Built and maintained internal web tools used by real teams, in React."),
-    ("2025", "2026", "Co-Founder", "Parfum Orang Biasa",
-     "Ran a local fragrance brand end to end: product, branding, digital marketing, e-commerce."),
-]
+def walker(x, y):
+    """Two leg frames; css classes a and b swap them while .go moves the group."""
+    return (f'<g class="go"><g transform="translate({x} {y})"><g class="a">{yhoga()}</g>'
+            f'<g class="b" opacity="0">{yhoga(STRIDE)}</g></g></g>')
 
 
-def digit_grid(x, y, value, delay, now=False):
-    """Four 0-9 columns like the participant-number grid on a real answer sheet."""
-    s = []
-    for c in range(4):
-        cx = x + c * 13
-        s.append(f'<rect x="{cx - 5.5}" y="{y}" width="11" height="13" class="box"/>')
-        if value:
-            s.append(t(cx, y + 10, value[c], 9, text_anchor="middle"))
-        for d in range(10):
-            hit = bool(value) and value[c] == str(d)
-            s.append(bubble(cx, y + 21 + d * 8.6, str(d), hit, delay + c * .12))
-    return "".join(s)
+def sky(a, h, th, seed=1):
+    c = THEME[th]
+    for i, s in enumerate(c["sky"]):
+        a.r(0, h * i // 4, a.w, h // 4 + 1, s)
+        if i:  # a dithered seam between the bands
+            for x in range(0, a.w, 2):
+                a.r(x, h * i // 4 - 1, 1, 1, s)
+    rnd = random.Random(seed)
+    if th == "night":
+        for _ in range(a.w // 6):
+            a.r(rnd.randrange(a.w), rnd.randrange(h * 2 // 3), 1, 1, rnd.choice([CREAM, MUTED]))
 
 
-def experience():
-    b = [section_head("SECTION 1 · EXPERIENCE", "write the year, then fill in the matching bubbles")]
-    y = 60
-    for i, (start, end, role, org, note) in enumerate(EXPERIENCE):
-        d = .3 + i * .45
-        b.append(f'<rect x="44" y="{y}" width="26" height="22" class="box"/>' + t(57, y + 15, f"{i + 1:02d}", 11, text_anchor="middle", font_weight=700))
-        b.append(t(84, y + 8, "START", 7, "ink") + digit_grid(90, y + 12, start, d))
-        b.append(t(150, y + 8, "END", 7, "ink") + digit_grid(156, y + 12, "" if end == "now" else end, d + .5))
-        b.append(bubble(182, y + 5, "", end == "now", d + .5) + t(190, y + 8, "NOW", 7, "ink"))
-        fx = 232
-        b.append(t(fx, y + 8, "ROLE", 7, "ink") + f'<rect x="{fx}" y="{y + 12}" width="370" height="26" class="box"/>'
-                 + t(fx + 9, y + 30, role, 12.5, font_weight=700))
-        b.append(t(612, y + 8, "PLACE", 7, "ink") + f'<rect x="612" y="{y + 12}" width="240" height="26" class="box"/>'
-                 + t(621, y + 30, org, 12, "ink", font_weight=700))
-        b.append(t(fx, y + 56, "NOTES", 7, "ink"))
-        lines = wrap(note, 92)[:3]
-        for k in range(3):
-            ly = y + 76 + k * 19
-            b.append(f'<line x1="{fx}" y1="{ly + 4}" x2="852" y2="{ly + 4}" stroke="{FAINT}" stroke-width="1"/>')
-            if k < len(lines):
-                b.append(t(fx + 4, ly, lines[k], 10.5))
-        y += 132
-        if i < len(EXPERIENCE) - 1:
-            b.append(f'<line x1="44" y1="{y - 10}" x2="852" y2="{y - 10}" stroke="{INK}" stroke-width=".6" stroke-dasharray="3 3"/>')
-    return sheet(W, y + 10, "".join(b), "Experience")
+def cloud(a, x, y):
+    a.r(x + 4, y, 10, 3, "#FFFFFF"); a.r(x, y + 3, 22, 4, "#FFFFFF"); a.r(x + 2, y + 7, 18, 1, "#D5E8F0")
 
 
-STACK = [
-    ("LANGUAGES", ["TypeScript", "JavaScript", "SQL", "Java", "Dart"]),
-    ("MOBILE", ["React Native", "Expo", "EAS Build", "Flutter"]),
-    ("WEB", ["React", "Next.js", "Tailwind CSS", "Vercel"]),
-    ("BACKEND & DATA", ["Supabase", "PostgreSQL", "Deno edge functions", "MySQL"]),
-    ("AI", ["Claude Code", "Gemini API", "pgvector (RAG)"]),
-    ("PRODUCT & DESIGN", ["Figma", "Linear", "RevenueCat", "GitHub"]),
-]
+def ground(a, y, h, th):
+    c = THEME[th]
+    a.r(0, y, a.w, h, c["road"]); a.r(0, y, a.w, 2, c["grass"]); a.r(0, y + 2, a.w, 1, c["edge"])
+    for x in range(0, a.w, 5):
+        a.r(x, y - 1, 1, 1, c["blade"])
+    for x in range(4, a.w, 14):
+        a.r(x, y + h // 2 + 1, 6, 1, c["edge"])
 
 
-def stack():
-    b = [section_head("SECTION 2 · TECH STACK", "fill in every bubble that applies")]
-    colw, top, row = 274, 64, 22
-    n = 0
-    for g, (label, items) in enumerate(STACK):
-        x = 44 + (g % 3) * colw
-        y = top + (g // 3) * 172
-        b.append(t(x, y + 8, label, 8, "ink", letter_spacing=1))
-        b.append(f'<rect x="{x}" y="{y + 14}" width="{colw - 14}" height="{14 + 5 * row}" class="box"/>')
-        for k, item in enumerate(items):
-            iy = y + 34 + k * row
-            b.append(bubble(x + 16, iy, "", True, .3 + n * .1) + t(x + 30, iy + 4, item, 11.5, font_weight=700 if k == 0 else 400))
-            n += 1
-        for k in range(len(items), 5):
-            iy = y + 34 + k * row
-            b.append(f'<line x1="{x + 30}" y1="{iy + 5}" x2="{x + colw - 30}" y2="{iy + 5}" stroke="{FAINT}" stroke-width="1"/>')
-    return sheet(W, top + 2 * 172 + 4, "".join(b), "Tech stack: " + "; ".join(f"{l}: {', '.join(i)}" for l, i in STACK))
+def windows(a, x, y, w, h, c, step=5, seed=3):
+    rnd = random.Random(seed + x)
+    for j in range(y, y + h - 2, step):
+        for i in range(x, x + w - 1, 4):
+            if rnd.random() < .55:
+                a.r(i, j, 2, 2, c)
 
 
-# (name, year, kind, description)
-PROJECTS = [
-    ("yukmasak", "2026", "Personal project", "Finds recipes from the ingredients already in your fridge."),
-    ("Setahun.id", "2026", "Personal project", "A year-long mood journal drawn as a dot calendar, with AI daily notes."),
-    ("GymYuk", "2026", "Personal project", "A gym training tracker with exercise guides."),
-    ("Ana & co", "2026", "Professional project", "A platform where creators join brand affiliate and KOL programs."),
-    ("AV's Intelligence Portal", "2025", "Personal project", "A flood map with real-time and historical data."),
-    ("LANCAR", "2025", "Course project, industry partner", "A point-of-sale system for small businesses."),
-]
+def skyline(a, base, th):
+    c = THEME[th]
+    rnd = random.Random(12)
+    x = 0
+    while x < a.w:
+        w = rnd.randrange(12, 24)
+        a.r(x, base - (h := rnd.randrange(18, 38)), w, h, c["far"])
+        x += w + rnd.randrange(0, 5)
+    for x, w, h in ((2, 16, 24), (22, 13, 33), (84, 17, 28), (105, 14, 38), (124, 20, 21)):
+        a.r(x, base - h, w, h, c["near"]); windows(a, x + 2, base - h + 3, w - 2, h - 6, c["lit"])
+    # Monas
+    stone = "#EDE6D8" if th == "day" else "#8C86B8"
+    a.r(48, base - 4, 26, 4, stone); a.r(51, base - 9, 20, 3, stone); a.r(56, base - 6, 10, 3, stone)
+    a.r(59, base - 42, 4, 34, stone); a.r(60, base - 46, 2, 4, stone); a.r(57, base - 43, 8, 2, stone)
+    a.r(59, base - 48, 4, 4, GOLD); a.r(60, base - 50, 2, 2, GOLD)
 
 
-def project_card(i, name, year, kind, desc):
-    w, h = 440, 168
-    b = [t(36, 30, f"ESSAY {i + 1:02d}", 8, "ink", letter_spacing=1),
-         t(w - 20, 30, year, 9, "ink", text_anchor="end"),
-         f'<line x1="36" y1="38" x2="{w - 20}" y2="38" stroke="{INK}" stroke-width="1"/>',
-         t(36, 66, name, 17, font_weight=700),
-         t(36, 84, kind, 9, "ink")]
-    lines = wrap(desc, 58)
-    for k in range(2):
-        ly = 110 + k * 19
-        b.append(f'<line x1="36" y1="{ly + 4}" x2="{w - 20}" y2="{ly + 4}" stroke="{FAINT}" stroke-width="1"/>')
-        if k < len(lines):
-            b.append(t(38, ly, lines[k], 10.5))
-    b.append(t(w - 20, h - 16, "open project", 9, "ink", text_anchor="end", text_decoration="underline"))
-    return sheet(w, h, "".join(b), f"{name}: {desc}")
+def office(a, x, base, w=76, h=48):
+    a.r(x, base - h, w, h, "#F6D9DE"); a.r(x, base - h, w, 3, ROSE); a.r(x, base - 3, w, 3, "#D79AA6")
+    a.r(x - 2, base - h + 5, w + 4, 13, PINK); a.r(x - 2, base - h + 17, w + 4, 1, ROSE)
+    a.mid(x - 2, w + 4, base - h + 6, "aimasukptn", CREAM, BODY)
+    for i in (6, 20, w - 30, w - 16):
+        a.r(x + i, base - h + 23, 10, 10, INK); a.r(x + i + 1, base - h + 24, 8, 8, GOLD); a.r(x + i + 4, base - h + 24, 1, 8, INK)
+    a.r(x + w // 2 - 6, base - 20, 13, 20, INK); a.r(x + w // 2 - 5, base - 19, 11, 19, "#6FA9C9"); a.r(x + w // 2, base - 19, 1, 19, INK)
 
 
-def footer():
-    # QR to the CV, from qr-cv.txt (made once with the qrcode npm package; regenerate it if the CV URL changes).
-    rows = (Path(__file__).parent / "qr-cv.txt").read_text().split()
-    cell, qx, qy = 3, 760, 18
-    qr = "".join(f'<rect x="{qx + x * cell}" y="{qy + y * cell}" width="{cell}" height="{cell}" class="lead"/>'
-                 for y, r in enumerate(rows) for x, c in enumerate(r) if c == "1")
-    size = len(rows) * cell
-    b = [t(44, 44, "END OF SHEET", 13, "ink", font_weight=700, letter_spacing=1),
-         t(44, 66, "Check your answers before you submit.", 10.5),
-         t(44, 86, "Pencils down. Say hi below.", 10.5, "ink"),
-         f'<rect x="{qx - 6}" y="{qy - 6}" width="{size + 12}" height="{size + 12}" fill="#fff" stroke="{INK}" stroke-width=".9"/>',
-         qr, t(qx - 16, qy + size / 2 - 4, "SCAN FOR", 8, "ink", text_anchor="end", letter_spacing=1),
-         t(qx - 16, qy + size / 2 + 10, "MY CV", 11, text_anchor="end", font_weight=700, letter_spacing=1)]
-    return sheet(W, size + 36, "".join(b), "End of sheet. QR code to the CV.")
+def hero(th):
+    base, h = 106, 164
+    a = Art(W, h, INK)
+    sky(a, base, th)
+    if th == "day":
+        a.oval(246, 6, 18, 18, GOLD); cloud(a, 14, 40); cloud(a, 150, 48)
+    else:
+        a.oval(246, 6, 18, 18, CREAM); a.oval(241, 4, 17, 17, THEME[th]["sky"][0])
+    skyline(a, base, th); office(a, 198, base); ground(a, base, 14, th)
+    c = THEME[th]
+    x = 28
+    a.t(x + 2, 14, "FADRIAN YHOGA", c["under"], HUGE); a.t(x, 12, "FADRIAN YHOGA", c["title"], HUGE)
+    a.mid(0, W, 34, "FOUNDING PRODUCT ENGINEER", c["title"])
+    a.panel(3, 121, 274, 41)
+    lines = ["Hi, I'm Yhoga. I live in Jakarta and build",
+             "the aimasukptn app and web, for students",
+             "preparing for UTBK and TKA on their own."]
+    body, css = a.svg(), []
+    for i, s in enumerate(lines):
+        row = Art(262, 11); row.t(0, 0, s)
+        n = len(s)
+        body += (f'<svg x="11" y="{124 + i * 12}" width="262" height="11">{row.svg()}'
+                 f'<path class="t{i}" fill="{PANEL}" d="M-1 -1h264v18h-264z" transform="translate(264 0)"/></svg>')
+        css.append(f".t{i}{{animation:type 1s steps({n}) {2.8 + i}s backwards}}")
+    kak = Art(16, 16); kak.png(0, 0, "kakai")
+    body += f'<g class="hop"><g transform="translate(172 {base - 15})">{kak.svg()}</g></g>' + walker(148, base - 20)
+    css += ["@keyframes type{from{transform:translateX(0)}to{transform:translateX(264px)}}",
+            "@keyframes go{from{transform:translateX(-164px)}to{transform:translateX(0)}}.go{animation:go 2.8s steps(41) backwards}",
+            "@keyframes on{0%,49%{opacity:1}50%,to{opacity:0}}@keyframes off{0%,49%{opacity:0}50%,to{opacity:1}}",
+            ".a{animation:on .28s step-end 10}.b{animation:off .28s step-end 10}",
+            "@keyframes hop{0%,to{transform:translateY(0)}50%{transform:translateY(-5px)}}.hop{animation:hop .35s steps(3) 2.8s 3}"]
+    save(f"hero-{th}", W, h, body, "Yhoga walks through pixel Jakarta to the aimasukptn office, where KakAI waits", "".join(css))
 
 
-def chip(label):
-    w, h = 132, 40
-    b = (f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="6" fill="{PAPER}" stroke="{INK}"/>'
-         + bubble(20, 20, "", True, .2) + t(34, 24, label, 10.5 if len(label) > 9 else 11, font_weight=700, letter_spacing=.6))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img">'
-            f"<title>{escape(label)}</title>{STYLE}{b}</svg>")
+STAGES = [("Parfum", "Co-founder"), ("Moladin", "Intern"), ("Fasilkom UI", "Teaching"), ("Moladin", "Engineer"), ("aimasukptn", "Now")]
 
 
-CHIPS = [("app", "AIMASUKPTN"), ("website", "WEBSITE"), ("email", "EMAIL"), ("linkedin", "LINKEDIN"),
-         ("instagram", "INSTAGRAM"), ("cv", "CV")]
-
-def pencil_body():
-    """A cartoon 2B pencil, tip at (0, 0), pointing down."""
-    return (f'<polygon points="0,0 -9,-18 9,-18" fill="#E9C58F"/><polygon points="0,0 -3,-6 3,-6" fill="{LEAD}"/>'
-            f'<rect x="-9" y="-78" width="18" height="60" fill="#F2C230"/><rect x="-3" y="-78" width="6" height="60" fill="#F7D65C"/>'
-            f'<rect x="-9" y="-88" width="18" height="10" fill="#BDBDBD"/><rect x="-9" y="-84" width="18" height="2" fill="#9E9E9E"/>'
-            f'<rect x="-9" y="-102" width="18" height="15" rx="4" fill="#F09AA8"/>'
-            f'<g class="eyes"><circle cx="-4" cy="-52" r="2.1" fill="{LEAD}"/><circle cx="4" cy="-52" r="2.1" fill="{LEAD}"/></g>'
-            f'<ellipse cx="-6.5" cy="-46" rx="2.2" ry="1.3" fill="#F09AA8"/><ellipse cx="6.5" cy="-46" rx="2.2" ry="1.3" fill="#F09AA8"/>'
-            f'<path d="M-2.4 -46 q2.4 2.6 4.8 0" fill="none" stroke="{LEAD}" stroke-width="1.2" stroke-linecap="round"/>')
-
-
-BLINK = ("@keyframes blink { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }\n"
-         ".eyes { animation: blink 2.4s infinite; transform-box: fill-box; transform-origin: center; }\n")
-
-
-def hopper(x0, by, labels, step, loop, scale, hop_h):
-    """Pencil hopping across a row of bubbles, filling each as it lands. Returns (svg, css)."""
-    n, hop = len(labels), loop / len(labels)
-    css = ["@keyframes move { " + " ".join(f"{k * 100 / n:.2f}% {{ transform: translateX({k * step}px); }}" for k in range(n))
-           + " 100% { transform: translateX(0px); } }",
-           f".move {{ animation: move {loop}s linear infinite; }}",
-           f"@keyframes hop {{ 0%, 100% {{ transform: translateY(0); animation-timing-function: ease-out; }}"
-           f" 50% {{ transform: translateY(-{hop_h}px); animation-timing-function: ease-in; }} }}",
-           f".hop {{ animation: hop {hop:.3f}s infinite; }}",
-           "@keyframes shadow { 0%, 100% { transform: scale(1); opacity: .25; } 50% { transform: scale(.55); opacity: .12; } }",
-           f".shadow {{ animation: shadow {hop:.3f}s infinite; transform-box: fill-box; transform-origin: center; }}", BLINK]
-    out = []
-    for k, label in enumerate(labels):
-        on = k * 100 / n + .5
-        css.append(f"@keyframes f{k} {{ 0%, {max(on - .4, 0):.2f}% {{ opacity: 0; }} {on:.2f}%, 96% {{ opacity: 1; }} 100% {{ opacity: 0; }} }}")
-        cx = x0 + k * step
-        out.append(f'<circle cx="{cx}" cy="{by}" r="7" class="ring" stroke-width="1.2"/>'
-                   + t(cx, by + 3, label, 7.5, "ink", text_anchor="middle")
-                   + f'<circle cx="{cx}" cy="{by}" r="7.6" fill="{LEAD}" style="animation: f{k} {loop}s linear infinite"/>')
-    out.append(f'<g transform="translate({x0} 0)"><g class="move">'
-               f'<ellipse cx="0" cy="{by + 10}" rx="10" ry="2.6" fill="{LEAD}" class="shadow"/>'
-               f'<g class="hop"><g transform="translate(0 {by}) rotate(-16) scale({scale})">{pencil_body()}</g></g></g></g>')
-    return "".join(out), "\n".join(css)
-
-
-def with_css(svg, css):
-    return svg.replace("</style>", css + "\n</style>", 1)
-
-
-def load_calendar(fetch):
-    path = Path(__file__).parent / "contrib.json"
-    if fetch:
-        # Refreshed daily by .github/workflows/attendance.yml.
-        import json, os, urllib.request
-        q = ('{user(login:"yhogaa"){contributionsCollection{contributionCalendar{totalContributions '
-             'weeks{contributionDays{date contributionCount contributionLevel}}}}}}')
-        req = urllib.request.Request("https://api.github.com/graphql", data=json.dumps({"query": q}).encode(),
-                                     headers={"Authorization": f"bearer {os.environ['GITHUB_TOKEN']}"})
-        path.write_text(urllib.request.urlopen(req, timeout=30).read().decode())
-    import json
-    return json.loads(path.read_text())["data"]["user"]["contributionsCollection"]["contributionCalendar"]
-
-
-def attendance(cal):
-    weeks = cal["weeks"]
-    gx, gy, sp = 84, 92, 14.4
-    sweep, loop = 5.5, 7.5
-    lvl = {"FIRST_QUARTILE": .3, "SECOND_QUARTILE": .55, "THIRD_QUARTILE": .8, "FOURTH_QUARTILE": 1}
-    b = [section_head("SECTION 3 · ATTENDANCE", f"{cal['totalContributions']:,} contributions in the last year")]
-    css = [BLINK]
-    last_month = None
-    for k, w in enumerate(weeks):
-        x = gx + k * sp
-        m = w["contributionDays"][0]["date"][5:7]
-        if m != last_month and k < len(weeks) - 2:
-            b.append(t(x - 4, gy - 14, "JanFebMarAprMayJunJulAugSepOctNovDec"[(int(m) - 1) * 3:int(m) * 3], 8, "ink"))
-            last_month = m
-        on = k / len(weeks) * sweep / loop * 100
-        css.append(f"@keyframes c{k} {{ 0%, {on:.2f}% {{ opacity: 0; }} {on + .3:.2f}%, 95% {{ opacity: 1; }} 100% {{ opacity: 0; }} }}")
-        for day in w["contributionDays"]:
-            row = (date.fromisoformat(day["date"]).weekday() + 1) % 7  # Sunday on top, like GitHub
-            cy = gy + row * sp
-            b.append(f'<circle cx="{x}" cy="{cy}" r="5" class="ring" stroke-width=".8"/>')
-            f = lvl.get(day["contributionLevel"])
-            if f:
-                b.append(f'<circle cx="{x}" cy="{cy}" r="5.6" fill="{LEAD}" fill-opacity="{f}" '
-                         f'style="animation: c{k} {loop}s linear infinite"/>')
-    for row, name in ((1, "Mon"), (3, "Wed"), (5, "Fri")):
-        b.append(t(44, gy + row * sp + 3, name, 8, "ink"))
-    end_x = gx + (len(weeks) - 1) * sp
-    css += [f"@keyframes glide {{ 0% {{ transform: translateX({gx}px); }} {sweep / loop * 100:.2f}%, 95% {{ transform: translateX({end_x}px); }}"
-            f" 100% {{ transform: translateX({gx}px); }} }}",
-            f".glide {{ animation: glide {loop}s linear infinite; }}",
-            f"@keyframes scrib {{ from {{ transform: translateY({gy}px); }} to {{ transform: translateY({gy + 6 * sp}px); }} }}",
-            f".scrib {{ animation: scrib {sweep / len(weeks) * 2:.3f}s ease-in-out infinite alternate; }}"]
-    b.append(f'<g class="glide"><g class="scrib"><g transform="rotate(-16) scale(.7)">{pencil_body()}</g></g></g>')
-    ly = int(gy + 7 * sp + 14)
-    lx = 852 - 5 * 16
-    b.append(t(lx - 8, ly + 4, "light", 8, "ink", text_anchor="end"))
-    for i, f in enumerate([0, .3, .55, .8, 1]):
-        cx = lx + i * 16 + 6
-        b.append(f'<circle cx="{cx}" cy="{ly}" r="5" class="ring" stroke-width=".8"/>')
-        if f:
-            b.append(f'<circle cx="{cx}" cy="{ly}" r="5.6" fill="{LEAD}" fill-opacity="{f}"/>')
-    b.append(t(852, ly + 18, "heavy", 8, "ink", text_anchor="end"))
-    svg = sheet(W, ly + 34, "".join(b), f"Contribution calendar as answer bubbles, {cal['totalContributions']} contributions")
-    return with_css(svg, "\n".join(css))
-
-
-def divider():
-    """Transparent strip between sheets: the pencil rules a dashed line across the gap."""
-    h, y, x0, x1, loop, draw = 70, 52, 60, W - 60, 5.0, 3.4
-    pct = draw / loop * 100
-    seg, gap = 10, 7
-    xs = range(x0, x1 - seg, seg + gap)
-    css = [f"@keyframes write {{ 0% {{ transform: translateX({x0}px); }} {pct:.1f}%, 88% {{ transform: translateX({x1}px); }} 100% {{ transform: translateX({x0}px); }} }}",
-           f".write {{ animation: write {loop}s linear infinite; }}",
-           "@keyframes wob { from { transform: translateY(-2px) rotate(-3deg); } to { transform: translateY(1px) rotate(3deg); } }",
-           ".wob { animation: wob .18s ease-in-out infinite alternate; }", BLINK]
-    dashes = []
+def stages(th):
+    base, h = 66, 104
+    a = Art(W, h, INK)
+    sky(a, base, th, 4)
+    if th == "day":
+        cloud(a, 60, 8); cloud(a, 168, 14)
+    xs = [30, 83, 136, 189, 245]
+    # perfume shop
+    a.r(8, 34, 38, 32, "#EBD9F2"); a.r(6, 31, 42, 5, "#8E6BB0"); a.r(12, 42, 14, 14, INK); a.r(13, 43, 12, 12, "#F7EEFB")
+    a.r(16, 48, 6, 6, "#C08BE0"); a.r(18, 45, 2, 3, GOLD); a.r(31, 45, 10, 21, "#6B4A8A"); a.r(38, 55, 1, 2, GOLD)
+    a.r(20, 20, 14, 11, "#C08BE0"); a.r(22, 22, 4, 5, "#EBD9F2"); a.r(24, 16, 6, 4, GOLD)
+    # Moladin twice: a small floor, then a taller one
+    for x, top in ((62, 34), (170, 18)):
+        a.r(x, top, 38, base - top, "#C9DDF0"); a.r(x, top, 38, 3, "#3E6FA8")
+        for y in range(top + 6, 50, 9):
+            for i in range(4, 34, 8):
+                a.r(x + i, y, 5, 5, "#3E6FA8"); a.r(x + i, y, 5, 1, "#8FB6DC")
+        a.r(x + 14, 53, 10, 13, INK); a.r(x + 15, 54, 8, 12, "#6FA9C9")
+    # campus
+    a.r(112, 40, 46, 26, "#F1E3C4")
+    for i in range(12):
+        a.r(135 - i * 2 - 2, 28 + i, i * 4 + 4, 1, "#B4553F")
+    for i in (116, 124, 142, 150):
+        a.r(i, 43, 4, 20, "#FFFDF4"); a.r(i + 3, 43, 1, 20, "#CDB98F")
+    a.r(130, 49, 10, 17, "#6B4A36"); a.r(112, 63, 46, 3, "#CDB98F"); a.r(135, 16, 1, 12, INK); a.r(136, 16, 10, 6, GOLD)
+    # aimasukptn
+    a.r(222, 16, 46, 50, "#F6D9DE"); a.r(220, 13, 50, 5, PINK)
+    for y in (22, 33):
+        for i in (226, 239, 252):
+            a.r(i, y, 9, 8, INK); a.r(i + 1, y + 1, 7, 6, GOLD)
+    a.r(238, 48, 14, 18, INK); a.r(239, 49, 12, 17, "#6FA9C9"); a.r(245, 49, 1, 17, INK)
+    a.r(245, 2, 1, 11, INK if th == "day" else CREAM); a.r(246, 2, 11, 7, PINK); a.r(248, 4, 3, 2, CREAM)
+    ground(a, base, 12, th)
     for i, x in enumerate(xs):
-        on = (x + seg - x0) / (x1 - x0) * pct
-        css.append(f"@keyframes d{i} {{ 0%, {on:.2f}% {{ opacity: 0; }} {on + .2:.2f}%, 88% {{ opacity: 1; }} 100% {{ opacity: 0; }} }}")
-        dashes.append(f'<line x1="{x}" y1="{y}" x2="{x + seg}" y2="{y}" stroke="{INK}" stroke-width="2.4" stroke-linecap="round" '
-                      f'style="animation: d{i} {loop}s linear infinite"/>')
-    css = "\n".join(css)
-    b = ("".join(dashes)
-         + f'<g class="write"><g transform="translate(0 {y})"><g class="wob"><g transform="rotate(24) scale(.5)">{pencil_body()}</g></g></g></g>')
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" viewBox="0 0 {W} {h}" role="img">'
-            f"<title>A pencil rules a dashed line between the sheets</title>{STYLE.replace('</style>', css + '</style>')}{b}</svg>")
+        a.r(x - 3, 71, 7, 5, INK); a.r(x - 2, 72, 5, 3, PINK if i == 4 else GOLD)
+        top, low = STAGES[i]
+        a.mid(x - 28, 58 if i < 4 else 62, 80, top, CREAM, BODY); a.mid(x - 28, 58 if i < 4 else 62, 91, low, GOLD if i == 4 else MUTED, BODY)
+    # One slow walk past every stage, a stop at each, a long rest at the last.
+    stops = [(0, 0), (6, 0), (12, 53), (18, 53), (24, 106), (30, 106), (36, 159), (42, 159), (48, 215), (98, 215), (98.01, 0), (100, 0)]
+    css = ("@keyframes go{" + "".join(f"{p}%{{transform:translateX({x - 215}px)}}" for p, x in stops) + "}.go{animation:go 20s linear infinite}"
+           "@keyframes stride{" + "".join(f"{p}%{{opacity:{o}}}" for p, o in stride(stops)) + "}"
+           "@keyframes still{" + "".join(f"{p}%{{opacity:{1 - o}}}" for p, o in stride(stops)) + "}"
+           ".a{animation:still 20s step-end infinite}.b{animation:stride 20s step-end infinite}")
+    save(f"stages-{th}", W, h, a.svg() + walker(xs[4] - 7, base - 16), "Five stages on one street, from Parfum Orang Biasa to aimasukptn", css)
+
+
+def stride(stops):
+    """Legs move only between two different places."""
+    out = [(0, 0)]
+    for (p, x), (q, y) in zip(stops, stops[1:]):
+        if x != y and q - p > 1:
+            n = 6
+            out += [(round(p + (q - p) * k / n, 2), (k + 1) % 2) for k in range(n)] + [(q, 0)]
+    return out + [(100, 0)]
+
+
+ITEMS = [
+    ("LANGUAGES", "scroll", "TypeScript, JavaScript, SQL, Java, Dart"),
+    ("MOBILE", "phone", "React Native, Expo, EAS Build, Flutter"),
+    ("WEB", "globe", "React, Next.js, Tailwind CSS, Vercel"),
+    ("DATA", "chest", "Supabase, MySQL, PostgreSQL, Deno edge functions"),
+    ("AI", "wand", "Claude Code, Gemini API, pgvector (RAG)"),
+    ("PRODUCT", "brush", "Figma, Linear, RevenueCat, GitHub"),
+]
+
+
+def wrap(s, room):
+    lines = [""]
+    for word in s.split():
+        longer = f"{lines[-1]} {word}".strip()
+        if BODY.getlength(longer) > room:
+            lines.append(word)
+        else:
+            lines[-1] = longer
+    assert len(lines) <= 3 and all(lines), lines
+    return lines
+
+
+def item_icon(a, x, y, kind):
+    r = lambda i, j, w, h, c: a.r(x + i, y + j, w, h, c)
+    if kind == "scroll":
+        r(2, 2, 13, 13, "#F1DDB0"); r(1, 1, 15, 3, "#CDA867"); r(1, 13, 15, 3, "#CDA867")
+        for j in (6, 8, 10): r(4, j, 9 - j % 4, 1, "#8A6246")
+    elif kind == "phone":
+        r(4, 0, 9, 17, CREAM); r(5, 2, 7, 11, "#6FA9C9"); r(6, 4, 3, 3, PINK); r(6, 9, 5, 1, CREAM); r(8, 14, 1, 2, INK)
+    elif kind == "globe":
+        a.oval(x + 1, y + 1, 15, 15, "#6FA9C9"); r(4, 4, 5, 4, MINT); r(9, 9, 4, 4, MINT); r(5, 11, 2, 2, MINT); r(10, 4, 3, 2, MINT)
+    elif kind == "chest":
+        r(1, 4, 15, 12, "#8A5A3C"); r(1, 4, 15, 2, "#B97B4F"); r(1, 9, 15, 1, INK); r(3, 4, 1, 12, GOLD); r(13, 4, 1, 12, GOLD); r(7, 8, 3, 4, GOLD)
+    elif kind == "wand":
+        for k in range(10): r(2 + k, 14 - k, 2, 2, "#8A5A3C")
+        r(11, 1, 2, 6, GOLD); r(9, 3, 6, 2, GOLD); r(5, 3, 1, 1, CREAM); r(14, 10, 1, 1, CREAM)
+    else:
+        for k in range(8): r(8 + k, 8 - k, 2, 2, GOLD)
+        r(5, 9, 4, 3, "#BDBDBD"); r(2, 11, 5, 4, PINK); r(1, 14, 3, 2, PINK)
+
+
+def items():
+    a = Art(W, 172); a.panel(0, 0, W, 172)
+    for i, (name, icon, what) in enumerate(ITEMS):
+        x, y = 8 + (i % 2) * 134, 8 + (i // 2) * 53
+        a.r(x, y, 130, 50, SLOT); a.r(x + 4, y + 14, 21, 21, INK); item_icon(a, x + 6, y + 16, icon)
+        a.t(x + 30, y + 4, name, GOLD, BIG)
+        for k, s in enumerate(wrap(what, 98)):
+            a.t(x + 30, y + 13 + k * 11, s)
+    save("items", W, 172, a.svg(), "Inventory: " + "; ".join(f"{n}: {l}" for n, _, l in ITEMS))
+
+
+def farm(th):
+    cal = json.loads((ROOT / "contrib.json").read_text())["data"]["user"]["contributionsCollection"]["contributionCalendar"]
+    c, base, h = THEME[th], 38, 104
+    a = Art(W, h, INK)
+    sky(a, base, th, 9)
+    if th == "day":
+        cloud(a, 120, 8)
+    a.r(0, base, W, h - base, c["grass"])
+    for x in range(3, W, 9):
+        a.r(x, base - 1, 1, 1, c["blade"]); a.r(x + 4, base + 5 + x % 3, 2, 1, c["blade"])
+    # barn and fence
+    a.r(236, 14, 30, 28, "#B4453F"); a.r(232, 12, 38, 4, "#7C2E33"); a.r(239, 8, 24, 4, "#7C2E33"); a.r(245, 26, 12, 16, CREAM); a.r(247, 28, 8, 14, "#7C2E33")
+    for x in range(60, 228, 10):
+        a.r(x, 32, 2, 9, "#C99A6B")
+    a.r(60, 34, 168, 1, "#C99A6B"); a.r(60, 38, 168, 1, "#C99A6B")
+    gx, gy = 7, 49
+    a.r(gx - 3, gy - 3, 53 * 5 + 5, 7 * 5 + 5, c["furrow"])
+    for k, week in enumerate(cal["weeks"]):
+        for day in week["contributionDays"]:
+            x, y = gx + k * 5, gy + (date.fromisoformat(day["date"]).weekday() + 1) % 7 * 5
+            a.r(x, y, 4, 4, c["soil"])
+            lv = day["contributionLevel"]
+            if lv == "FIRST_QUARTILE":
+                a.r(x + 1, y + 2, 1, 2, "#8FD07A"); a.r(x + 2, y + 1, 1, 1, "#8FD07A")
+            elif lv == "SECOND_QUARTILE":
+                a.r(x + 1, y, 2, 4, "#5DB35A"); a.r(x, y + 1, 4, 1, "#8FD07A")
+            elif lv == "THIRD_QUARTILE":
+                a.r(x, y, 4, 4, "#4E9E50"); a.r(x + 1, y + 1, 2, 2, GOLD)
+            elif lv == "FOURTH_QUARTILE":
+                a.r(x, y, 4, 4, "#4E9E50"); a.r(x, y + 1, 4, 3, PINK); a.r(x + 1, y + 1, 1, 1, CREAM)
+    days = [d["date"] for w in cal["weeks"] for d in w["contributionDays"]]
+    nice = lambda s: f"{date.fromisoformat(s):%-d %b %Y}"
+    a.r(0, 90, W, 14, PANEL)
+    a.t(7, 94, f"{cal['totalContributions']:,} CONTRIBUTIONS IN A YEAR", CREAM, BIG)
+    a.png(20, 25, "kakai"); a.map(37, 32, "..TTTT..\nTTTTTT.T\n.TTTTTT.\n.TTTT...", {"T": MINT})
+    drops = f'<path class="d" fill="#6FC3E8" d="M46 36h1v2h-1zM48 39h1v2h-1zM45 41h1v2h-1z"/>'
+    save(f"farm-{th}", W, h, a.svg() + drops, f"Contributions from {nice(days[0])} to {nice(days[-1])}, grown as crops. KakAI waters them",
+         "@keyframes d{0%,to{opacity:1}50%{opacity:0}}.d{animation:d 1.2s step-end infinite}")
+
+
+SHOPS = [
+    ("YUKMASAK", "#E07B39", "pan", "Recipes from what is already in your fridge."),
+    ("SETAHUN.ID", "#5B8DD0", "dots", "A year of moods as a dot calendar, with AI notes."),
+    ("GYMYUK", "#3F9C6E", "bar", "A gym training tracker with exercise guides."),
+    ("ANA & CO", "#C45FA0", "bag", "Where creators join brand affiliate programs."),
+    ("AV'S PORTAL", "#2F8FA8", "wave", "A flood map with real-time and historical data."),
+    ("LANCAR", "#B98A2E", "till", "A point-of-sale system for small businesses."),
+]
+
+
+def goods(a, x, y, kind, c):
+    r = lambda i, j, w, h, q: a.r(x + i, y + j, w, h, q)
+    if kind == "pan":
+        a.oval(x + 6, y + 3, 24, 13, INK); a.oval(x + 8, y + 4, 20, 9, "#5A5566"); a.oval(x + 12, y + 5, 11, 6, CREAM); r(16, 7, 3, 2, GOLD); r(30, 8, 13, 3, "#8A5A3C")
+    elif kind == "dots":
+        for i in range(50):
+            r(3 + i % 10 * 4, i // 10 * 4, 3, 3, [PINK, GOLD, MINT, "#6FA9C9", "#C9C3B4"][i * 7 % 13 % 5])
+    elif kind == "bar":
+        r(6, 9, 34, 2, "#6B6675")
+        for i, h in ((4, 8), (8, 14), (34, 14), (38, 8)): r(i, 10 - h // 2, 4, h, INK)
+    elif kind == "bag":
+        r(8, 5, 14, 13, PINK); r(11, 2, 8, 1, INK); r(11, 3, 1, 4, INK); r(18, 3, 1, 4, INK); r(26, 8, 12, 10, GOLD); r(31, 8, 2, 10, CREAM); r(26, 5, 5, 3, CREAM); r(33, 5, 5, 3, CREAM)
+    elif kind == "wave":
+        r(2, 0, 42, 18, "#CFE3C0"); r(28, 0, 16, 6, "#A9CC97")
+        for i in range(42): r(2 + i, 9 + (i // 4 % 2), 1, 5, "#4F9BD0")
+        r(12, 2, 5, 4, PINK); r(14, 6, 1, 2, PINK)
+    else:
+        r(10, 8, 26, 10, INK); r(12, 10, 22, 6, "#8C86A0"); r(14, 0, 14, 8, INK); r(15, 1, 12, 5, MINT)
+        for i in range(14, 32, 4): r(i, 12, 2, 2, CREAM)
+
+
+def shop(i, th):
+    name, col, kind, desc = SHOPS[i]
+    w, h = 138, 100
+    a = Art(w, h, INK); sky(a, 60, th, i + 20)
+    a.r(6, 6, 126, 54, "#F1E3C4"); a.r(6, 5, 126, 16, col); a.r(7, 6, 124, 15, INK); a.mid(6, 126, 10, name, GOLD)
+    for k, x in enumerate(range(4, 134, 10)):
+        q = col if k % 2 == 0 else CREAM
+        a.r(x, 21, 10, 7, q); a.r(x + 1, 28, 8, 1, q)
+    a.r(14, 32, 52, 24, INK); a.r(15, 33, 50, 22, "#FFFDF4"); goods(a, x=17, y=35, kind=kind, c=col)
+    a.r(94, 33, 22, 27, INK); a.r(96, 35, 18, 25, col); a.r(99, 38, 12, 9, "#CFE8F2"); a.r(110, 50, 2, 2, GOLD)
+    ground(a, 60, 7, th)
+    a.r(0, 67, w, 33, PANEL)
+    lines = wrap(desc, w - 10)
+    top = 67 + (33 - len(lines) * 10) // 2
+    for k, s in enumerate(lines):
+        a.t(5, top + k * 10, s)
+    save(f"shop-{i + 1}-{th}", w, h, a.svg(), f"{name}: {desc}")
+
+
+PENCIL = """
+.....RRRR.....
+.....RRRR.....
+.....GGGG.....
+.....GGGG.....
+....YYYYYY....
+...YYyyyyYY...
+..YYYyyyyYYY..
+..YKKyyyyKKY..
+..YWKyyyyKWY..
+..YYYyyyyYYY..
+..YYKKKKKKYY..
+..YYKWKWKKYY..
+..YYYKKKKYYY..
+...CCCCCCCC...
+....CCCCCC....
+.....CCCC.....
+......KK......
+"""
+
+
+def boss():
+    a = Art(W, 92); a.panel(0, 0, W, 92, "#3A2348")
+    a.r(2, 70, W - 4, 20, "#51305F"); a.r(2, 70, W - 4, 1, "#74488A")
+    big = Art(14, 17); big.map(0, 0, PENCIL, dict(R="#F09AA8", G="#BDBDBD", Y="#D9A520", y=GOLD, K=INK, W=CREAM, C="#EDC592"))
+    big.im = big.im.resize((42, 51), 0); big.w, big.h = 42, 51
+    a.t(12, 9, "BOSS: 2B PENCIL", GOLD, BIG); a.r(12, 20, 104, 7, INK); a.r(14, 22, 100, 3, PINK)
+    a.t(12, 34, "Which number comes next?", CREAM, BODY)
+    a.t(12, 50, "2 6 12 20 30 ?", CREAM, BIG)
+    body = a.svg()
+    k = Art(16, 16); k.png(0, 0, "kakai-engineer")
+    body += (f'<g transform="translate(172 57)">{k.svg()}</g><g transform="translate(150 52)">{yhoga()}</g>'
+             f'<g class="p"><g transform="translate(212 19)">{big.svg()}</g></g>')
+    save("boss", W, 92, body, "Boss fight: a giant 2B pencil asks which number comes after 2, 6, 12, 20, 30",
+         "@keyframes p{0%,to{transform:translateY(0)}50%{transform:translateY(-3px)}}.p{animation:p 1.6s steps(3) infinite}")
+
+
+def result(win):
+    a = Art(W, 46); a.panel(0, 0, W, 46, "#24483F" if win else "#4A2434")
+    a.png(12, 15, "kakai" if win else "kakai-type")
+    a.t(38, 10, "YOU WIN! +100 XP" if win else "MISS! TRY AGAIN", GOLD if win else CREAM, BIG)
+    a.t(38, 23, "The pencil fills in your bubble." if win else "KakAI is checking your working.", CREAM, BODY)
+    if win:
+        for x, y in ((216, 12), (236, 24), (256, 10)):
+            a.r(x + 2, y, 2, 6, GOLD); a.r(x, y + 2, 6, 2, GOLD)
+    save("win" if win else "miss", W, 46, a.svg(), "You win" if win else "Miss, try again")
+
+
+def footer(th):
+    rows = (ROOT / "qr-cv.txt").read_text().split()
+    n, base, h = len(rows), 92, 106
+    a = Art(W, h, INK); sky(a, base, th, 31)
+    if th == "day":
+        cloud(a, 30, 12)
+    skyline(a, base, th)
+    side = n * 2 + 16  # two units a module, four modules of quiet zone
+    x, y = W - side - 8, 4
+    a.r(x + 10, y + side, 4, base - y - side, "#8A6246"); a.r(x + side - 14, y + side, 4, base - y - side, "#8A6246")
+    a.r(x - 2, y - 2, side + 4, side + 4, INK); a.r(x, y, side, side, "#FFFFFF")
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            if ch == "1":
+                a.r(x + 8 + i * 2, y + 8 + j * 2, 2, 2, "#000000")
+    ground(a, base, 14, th)
+    a.panel(8, 8, 150, 34); a.t(16, 14, "SCAN FOR MY CV", GOLD, BIG); a.t(16, 25, "or click the billboard", CREAM, BODY)
+    k = Art(16, 16); k.png(0, 0, "kakai-designer")
+    save(f"footer-{th}", W, h, a.svg() + f'<g transform="translate(158 {base - 20})">{yhoga()}</g><g transform="translate(138 {base - 15})">{k.svg()}</g>',
+         "A billboard with a QR code to the CV")
+
+
+def button(key, label, w, col=PINK, dark=ROSE):
+    a = Art(w, 20)
+    a.r(1, 0, w - 2, 20, INK); a.r(0, 1, w, 18, INK); a.r(2, 2, w - 4, 16, col); a.r(2, 15, w - 4, 3, dark); a.r(2, 2, w - 4, 1, CREAM)
+    a.mid(0, w, 5, label, CREAM if col != GOLD else INK)
+    save(f"btn-{key}", w, 20, a.svg(), label)
 
 
 OUT.mkdir(exist_ok=True)
-for old in OUT.glob("*"):
+for old in OUT.glob("*.svg"):
     old.unlink()
-(OUT / "header.svg").write_text(header())
-(OUT / "divider.svg").write_text(divider())
-(OUT / "experience.svg").write_text(experience())
-(OUT / "stack.svg").write_text(stack())
-(OUT / "attendance.svg").write_text(attendance(load_calendar("--fetch" in sys.argv)))
-for i, p in enumerate(PROJECTS):
-    (OUT / f"project-{i + 1}.svg").write_text(project_card(i, *p))
-(OUT / "footer.svg").write_text(footer())
-for key, label in CHIPS:
-    (OUT / f"chip-{key}.svg").write_text(chip(label))
-print("built", len(list(OUT.iterdir())), "files")
+for th in THEME:
+    hero(th); stages(th); farm(th); footer(th)
+    for i in range(len(SHOPS)):
+        shop(i, th)
+items(); boss(); result(True); result(False)
+for key, label in (("stages", "STAGES"), ("items", "ITEMS"), ("shops", "SHOPS"), ("boss", "BOSS")):
+    button(key, label, 68, GOLD, "#C4902B")
+for key, label in (("app", "APP"), ("website", "SITE"), ("email", "MAIL"), ("linkedin", "IN"), ("instagram", "IG"), ("cv", "CV")):
+    button(key, label, 45)
+print("built", len(list(OUT.glob("*.svg"))), "files,", sum(f.stat().st_size for f in OUT.glob("*.svg")) // 1024, "KB")
