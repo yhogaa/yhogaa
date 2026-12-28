@@ -456,6 +456,81 @@ def shop(i, th):
     save(f"shop-{i + 1}-{th}", w, h, a.svg(), f"{name}: {desc}")
 
 
+FOX = """
+KK..........KK..
+KBK........KBK..
+KBBK......KBBK..
+KBBBKKKKKKBBBK..
+KBBBBBBBBBBBBK..
+KBBWWBBBBWWBBK..
+KBBWKBBBBKWBBK..
+KBBWKBWWBKWBBK..
+.KBBWWKKWWBBK...
+.KBBWKRRKWBBK...
+..KBBWRRWBBK....
+..KOOOOOOOOK.KK.
+.KBBOOOOOOBBKBBK
+.KBKBBWWBBKBKBBK
+..K.KBBBBK.KBBK.
+....KBKKBK..KK..
+....KKK.KKK.....
+"""
+PUMPKIN = """
+.....LL..GG.......
+......LLGG........
+....KKKGGKKKKK....
+..KKOOoOOOoOOOKK..
+.KOOoOOOoOOOoOOOK.
+.KOYYoOOoOOoYYOOK.
+KOOYYYOOoOOYYYoOOK
+KOoOYYYOoOYYYOoOOK
+KOoOOOoOOoOOOOoOOK
+KOoKOoOOoOOoOKoOOK
+KOoKKKOKKKOKKKoOOK
+.KOKDDKDDDKDDKOOK.
+.KOoKDDDKDDDKoOOK.
+..KKOKKKOKKKOOKK..
+....KKKKKKKKKK....
+...GK..GG..KG.....
+..GG...GG...GG....
+"""
+
+
+def sprite(rows, colours, k):
+    """A sprite map as SVG paths, k units a pixel."""
+    rows = rows.strip("\n")
+    w, h = max(map(len, rows.split("\n"))), rows.count("\n") + 1
+    a = Art(w, h)
+    a.map(0, 0, rows, colours)
+    a.im, a.w, a.h = a.im.resize((w * k, h * k), 0), w * k, h * k
+    return a.svg()
+
+
+def game(th):
+    c, base, h = THEME[th], 84, 104
+    a = Art(W, h, INK); sky(a, base, th, 41)
+    if th == "day":
+        cloud(a, 176, 8); cloud(a, 252, 16)
+    for x in (180, 262):  # round island trees
+        a.r(x + 5, 66, 4, 18, "#8A6246"); a.oval(x - 3, 48, 20, 20, c["blade"]); a.oval(x, 50, 11, 9, c["grass"])
+    a.r(0, base, W, 20, c["grass"])
+    for x in range(2, W, 7):
+        a.r(x, base + 3 + x % 11, 2, 1, c["blade"])
+    a.panel(6, 6, 162, 92)
+    a.t(14, 14, "MONSTER INDUSTRIES", GOLD, BIG)
+    for k, line in enumerate(wrap("My Roblox game. Raise pet monsters and fight giant bosses with friends.", 146)):
+        a.t(14, 27 + k * 12, line)
+    a.r(14, 70, 100, 20, INK); a.r(16, 72, 96, 16, PINK); a.r(16, 85, 96, 3, ROSE); a.r(16, 72, 96, 1, CREAM)
+    a.mid(14, 100, 75, "PLAY FREE")
+    boss = sprite(PUMPKIN, dict(K=INK, O="#F0862E", o="#C9621B", Y="#A6F04A", D="#5A1F2A", G="#4E8F4A", L="#7FCB62"), 3)
+    fox = sprite(FOX, dict(K=INK, B="#3C8DE0", W=CREAM, R=PINK, O="#F08A3C"), 2)
+    body = (a.svg() + f'<g class="m"><g transform="translate(218 24)">{boss}</g></g>'
+            f'<g class="f"><g transform="translate(180 60)">{fox}</g></g>')
+    save(f"game-{th}", W, h, body, "Monster Industries, a Roblox game: a blue fox runs from a giant pumpkin boss",
+         "@keyframes m{0%,to{transform:translateY(0)}50%{transform:translateY(-3px)}}"
+         ".m{animation:m 1.6s steps(3) infinite}.f{animation:m .8s steps(3) infinite}")
+
+
 def footer(th):
     rows = (ROOT / "qr-cv.txt").read_text().split()
     n, base, h = len(rows), 92, 106
@@ -489,7 +564,7 @@ OUT.mkdir(exist_ok=True)
 for old in OUT.glob("*.svg"):
     old.unlink()
 for th in THEME:
-    hero(th); stages(th); farm(th); footer(th)
+    hero(th); stages(th); farm(th); game(th); footer(th)
     for i in range(len(SHOPS)):
         shop(i, th)
 items()

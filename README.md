@@ -71,6 +71,10 @@ Ran a local fragrance brand end to end: product, branding, digital marketing, e-
 Every shop is a project. Click one to walk in.
 
 <p align="center">
+<a href="https://www.roblox.com/games/136870356296764/Monster-Industries"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/game-night.svg?v=10"><img src="assets/game-day.svg?v=10" width="100%" alt="Monster Industries: my Roblox action RPG. Raise and evolve pet monsters, then team up with friends to fight giant bosses."></picture></a>
+</p>
+
+<p align="center">
 <a href="https://yukmasak.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shop-1-night.svg?v=10"><img src="assets/shop-1-day.svg?v=10" width="49%" alt="yukmasak: finds recipes from the ingredients already in your fridge."></picture></a>
 <a href="https://setahun.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shop-2-night.svg?v=10"><img src="assets/shop-2-day.svg?v=10" width="49%" alt="Setahun.id: a year-long mood journal drawn as a dot calendar, with AI daily notes."></picture></a>
 <a href="https://gym-yuk.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shop-3-night.svg?v=10"><img src="assets/shop-3-day.svg?v=10" width="49%" alt="GymYuk: a gym training tracker with exercise guides."></picture></a>
