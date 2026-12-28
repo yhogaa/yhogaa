@@ -226,13 +226,13 @@ def hero(th):
     a = Art(W, h, INK)
     sky(a, base, th)
     if th == "day":
-        a.oval(256, 6, 18, 18, GOLD); cloud(a, 14, 40); cloud(a, 150, 48)
+        a.oval(259, 6, 18, 18, GOLD); cloud(a, 14, 40); cloud(a, 150, 48)
     else:
-        a.oval(256, 6, 18, 18, CREAM); a.oval(251, 4, 17, 17, THEME[th]["sky"][0])
+        a.oval(259, 6, 18, 18, CREAM); a.oval(254, 4, 17, 17, THEME[th]["sky"][0])
     skyline(a, base, th); office(a, 198, base); ground(a, base, 14, th)
     c = THEME[th]
-    x = 10
-    a.t(x + 2, 14, "FADRIAN YHOGA P", c["under"], HUGE); a.t(x, 12, "FADRIAN YHOGA P", c["title"], HUGE)
+    x = 5
+    a.t(x + 2, 14, "FADRIAN YHOGA P.", c["under"], HUGE); a.t(x, 12, "FADRIAN YHOGA P.", c["title"], HUGE)
     a.mid(0, W, 34, "PRODUCT ENGINEER", c["title"])
     a.panel(3, 121, 274, 41)
     lines = ["Hi, I'm Yhoga. I live in Jakarta and build",
