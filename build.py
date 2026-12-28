@@ -1,7 +1,7 @@
 """Draws the 8-bit profile README. Needs Pillow. Run: python3 build.py
 
 Every picture is painted on a small pixel grid, then written as SVG paths, one per colour.
-Refresh the farm first with:
+.github/workflows/farm.yml redraws the farm every day. To refresh it by hand first:
   gh api graphql -f query='{user(login:"yhogaa"){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}' > contrib.json
 """
 import json

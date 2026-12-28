@@ -1,0 +1,33 @@
+name: Farm
+
+on:
+  schedule:
+    - cron: "15 17 * * *" # 00.15 WIB
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  grow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pillow==11.1.0
+      - name: Get this year's contributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api graphql -f query='{user(login:"yhogaa"){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount contributionLevel}}}}}}' > contrib.json
+      - run: python3 build.py
+      - name: Save the new farm
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add contrib.json assets/farm-day.svg assets/farm-night.svg
+          git diff --cached --quiet || { git commit -m "chore: grow the farm"; git push; }
+          git diff --stat # anything left here was drawn differently on this machine
