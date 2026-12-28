@@ -226,18 +226,18 @@ def hero(th):
     a = Art(W, h, INK)
     sky(a, base, th)
     if th == "day":
-        a.oval(246, 6, 18, 18, GOLD); cloud(a, 14, 40); cloud(a, 150, 48)
+        a.oval(256, 6, 18, 18, GOLD); cloud(a, 14, 40); cloud(a, 150, 48)
     else:
-        a.oval(246, 6, 18, 18, CREAM); a.oval(241, 4, 17, 17, THEME[th]["sky"][0])
+        a.oval(256, 6, 18, 18, CREAM); a.oval(251, 4, 17, 17, THEME[th]["sky"][0])
     skyline(a, base, th); office(a, 198, base); ground(a, base, 14, th)
     c = THEME[th]
-    x = 28
-    a.t(x + 2, 14, "FADRIAN YHOGA", c["under"], HUGE); a.t(x, 12, "FADRIAN YHOGA", c["title"], HUGE)
-    a.mid(0, W, 34, "FOUNDING PRODUCT ENGINEER", c["title"])
+    x = 10
+    a.t(x + 2, 14, "FADRIAN YHOGA P", c["under"], HUGE); a.t(x, 12, "FADRIAN YHOGA P", c["title"], HUGE)
+    a.mid(0, W, 34, "PRODUCT ENGINEER", c["title"])
     a.panel(3, 121, 274, 41)
     lines = ["Hi, I'm Yhoga. I live in Jakarta and build",
-             "the aimasukptn app and web, for students",
-             "preparing for UTBK and TKA on their own."]
+             "aimasukptn, for students preparing for UTBK",
+             "and TKA on their own."]
     body, css = a.svg(), []
     for i, s in enumerate(lines):
         row = Art(262, 11); row.t(0, 0, s)
@@ -456,54 +456,6 @@ def shop(i, th):
     save(f"shop-{i + 1}-{th}", w, h, a.svg(), f"{name}: {desc}")
 
 
-PENCIL = """
-.....RRRR.....
-.....RRRR.....
-.....GGGG.....
-.....GGGG.....
-....YYYYYY....
-...YYyyyyYY...
-..YYYyyyyYYY..
-..YKKyyyyKKY..
-..YWKyyyyKWY..
-..YYYyyyyYYY..
-..YYKKKKKKYY..
-..YYKWKWKKYY..
-..YYYKKKKYYY..
-...CCCCCCCC...
-....CCCCCC....
-.....CCCC.....
-......KK......
-"""
-
-
-def boss():
-    a = Art(W, 92); a.panel(0, 0, W, 92, "#3A2348")
-    a.r(2, 70, W - 4, 20, "#51305F"); a.r(2, 70, W - 4, 1, "#74488A")
-    big = Art(14, 17); big.map(0, 0, PENCIL, dict(R="#F09AA8", G="#BDBDBD", Y="#D9A520", y=GOLD, K=INK, W=CREAM, C="#EDC592"))
-    big.im = big.im.resize((42, 51), 0); big.w, big.h = 42, 51
-    a.t(12, 9, "BOSS: 2B PENCIL", GOLD, BIG); a.r(12, 20, 104, 7, INK); a.r(14, 22, 100, 3, PINK)
-    a.t(12, 34, "Which number comes next?", CREAM, BODY)
-    a.t(12, 50, "2 6 12 20 30 ?", CREAM, BIG)
-    body = a.svg()
-    k = Art(16, 16); k.png(0, 0, "kakai-engineer")
-    body += (f'<g transform="translate(172 57)">{k.svg()}</g><g transform="translate(150 52)">{yhoga()}</g>'
-             f'<g class="p"><g transform="translate(212 19)">{big.svg()}</g></g>')
-    save("boss", W, 92, body, "Boss fight: a giant 2B pencil asks which number comes after 2, 6, 12, 20, 30",
-         "@keyframes p{0%,to{transform:translateY(0)}50%{transform:translateY(-3px)}}.p{animation:p 1.6s steps(3) infinite}")
-
-
-def result(win):
-    a = Art(W, 46); a.panel(0, 0, W, 46, "#24483F" if win else "#4A2434")
-    a.png(12, 15, "kakai" if win else "kakai-type")
-    a.t(38, 10, "YOU WIN! +100 XP" if win else "MISS! TRY AGAIN", GOLD if win else CREAM, BIG)
-    a.t(38, 23, "The pencil fills in your bubble." if win else "KakAI is checking your working.", CREAM, BODY)
-    if win:
-        for x, y in ((216, 12), (236, 24), (256, 10)):
-            a.r(x + 2, y, 2, 6, GOLD); a.r(x, y + 2, 6, 2, GOLD)
-    save("win" if win else "miss", W, 46, a.svg(), "You win" if win else "Miss, try again")
-
-
 def footer(th):
     rows = (ROOT / "qr-cv.txt").read_text().split()
     n, base, h = len(rows), 92, 106
@@ -540,8 +492,8 @@ for th in THEME:
     hero(th); stages(th); farm(th); footer(th)
     for i in range(len(SHOPS)):
         shop(i, th)
-items(); boss(); result(True); result(False)
-for key, label in (("stages", "STAGES"), ("items", "ITEMS"), ("shops", "SHOPS"), ("boss", "BOSS")):
+items()
+for key, label in (("stages", "STAGES"), ("items", "ITEMS"), ("farm", "FARM"), ("shops", "SHOPS")):
     button(key, label, 68, GOLD, "#C4902B")
 for key, label in (("app", "APP"), ("website", "SITE"), ("email", "MAIL"), ("linkedin", "IN"), ("instagram", "IG"), ("cv", "CV")):
     button(key, label, 45)

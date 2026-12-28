@@ -1,12 +1,12 @@
 <p align="center">
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hero-night.svg?v=10"><img src="assets/hero-day.svg?v=10" width="100%" alt="Fadrian Yhoga, Founding Product Engineer. A pixel Yhoga walks through Jakarta to the aimasukptn office, where KakAI the penguin waits. Hi, I'm Yhoga. I live in Jakarta and build the aimasukptn app and web, for students preparing for UTBK and TKA on their own."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hero-night.svg?v=10"><img src="assets/hero-day.svg?v=10" width="100%" alt="Fadrian Yhoga P, Product Engineer. A pixel Yhoga walks through Jakarta to the aimasukptn office, where KakAI the penguin waits. Hi, I'm Yhoga. I live in Jakarta and build aimasukptn, for students preparing for UTBK and TKA on their own."></picture>
 </p>
 
 <p align="center">
 <a href="#stages"><img src="assets/btn-stages.svg?v=10" width="23%" alt="Stages"></a>
 <a href="#items"><img src="assets/btn-items.svg?v=10" width="23%" alt="Items"></a>
+<a href="#farm"><img src="assets/btn-farm.svg?v=10" width="23%" alt="Farm"></a>
 <a href="#shops"><img src="assets/btn-shops.svg?v=10" width="23%" alt="Shops"></a>
-<a href="#boss-fight"><img src="assets/btn-boss.svg?v=10" width="23%" alt="Boss"></a>
 </p>
 
 ## Stages
@@ -18,9 +18,9 @@
 Click a stage to enter it.
 
 <details>
-<summary><b>Stage 5: Founding Product Engineer, aimasukptn</b> (2026 to now)</summary>
+<summary><b>Stage 5: Product Engineer, aimasukptn</b> (2026 to now)</summary>
 
-I build the aimasukptn mobile app (iOS, Android) and web for students preparing for UTBK and TKA on their own.
+I build aimasukptn for students preparing for UTBK and TKA on their own.
 
 [Get the app](https://aimasukptn.com/unduh)
 
@@ -78,58 +78,6 @@ Every shop is a project. Click one to walk in.
 <a href="https://avsintelligenceportal.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shop-5-night.svg?v=10"><img src="assets/shop-5-day.svg?v=10" width="49%" alt="AV's Intelligence Portal: a flood map with real-time and historical data."></picture></a>
 <a href="https://dkn-pos-umkm-fe.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shop-6-night.svg?v=10"><img src="assets/shop-6-day.svg?v=10" width="49%" alt="LANCAR: a point-of-sale system for small businesses, built with an industry partner."></picture></a>
 </p>
-
-## Boss fight
-
-<p align="center">
-<img src="assets/boss.svg?v=10" width="100%" alt="A giant 2B pencil blocks the road. Which number comes next: 2, 6, 12, 20, 30?">
-</p>
-
-Pick your answer.
-
-<details>
-<summary><b>A.</b> 36</summary>
-
-<p align="center">
-<img src="assets/miss.svg?v=10" width="100%" alt="Miss, try again">
-</p>
-
-30 + 6 looks tempting, but look at how the gaps change: 4, 6, 8, 10.
-
-</details>
-
-<details>
-<summary><b>B.</b> 40</summary>
-
-<p align="center">
-<img src="assets/miss.svg?v=10" width="100%" alt="Miss, try again">
-</p>
-
-That repeats the last gap of 10. The gaps are 4, 6, 8, 10, so what comes after 10?
-
-</details>
-
-<details>
-<summary><b>C.</b> 42</summary>
-
-<p align="center">
-<img src="assets/win.svg?v=10" width="100%" alt="You win">
-</p>
-
-The gaps are 4, 6, 8, 10, so the next one is 12, and 30 + 12 = 42.
-
-</details>
-
-<details>
-<summary><b>D.</b> 44</summary>
-
-<p align="center">
-<img src="assets/miss.svg?v=10" width="100%" alt="Miss, try again">
-</p>
-
-Close. That needs a gap of 14, but the gaps go 4, 6, 8, 10.
-
-</details>
 
 ## Say hi
 
